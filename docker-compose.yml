@@ -1,0 +1,61 @@
+x-app-env: &app-env
+  NODE_ENV: production
+  PORT: "3000"
+  DATABASE_URL: postgres://app:app@db:5432/del_aula
+  RUN_MIGRATIONS: "true"
+  JWT_SECRET: cambia-este-secreto-jwt-en-produccion
+  CERT_SIGNING_MODE: hmac
+  CERT_SIGNING_SECRET: cambia-este-secreto-de-certificados
+  CERT_PUBLIC_BASE_URL: http://localhost:3000/verificar.html?codigo=
+  FRONTEND_DIR: ../frontend
+  CORS_ORIGIN: "*"
+  GITHUB_VALIDATION: "true"
+  BOOTSTRAP_TOKEN: cambia-este-token
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: del_aula
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports:
+      - "5432:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d del_aula"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *app-env
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  seed:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      app:
+        condition: service_healthy
+    environment: *app-env
+    command: ["node", "dist/db/seed.js"]
+    restart: "no"
+
+volumes:
+  datos:

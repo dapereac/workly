@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Panel de organización</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="inicio" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main">
+          <div id="alerta"></div>
+          <div class="page-header">
+            <div>
+              <h1 id="saludo">¡Hola! 👋</h1>
+              <p>Publica retos, revisa postulantes y sigue el avance de tus proyectos.</p>
+            </div>
+            <a href="publicar.html" class="btn-primary"><i class="fa-solid fa-plus"></i> Publicar reto</a>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon blue"><i class="fa-solid fa-briefcase"></i></div>
+              <div class="stat-value" id="st-publicados">0</div>
+              <div class="stat-label">Retos publicados</div>
+              <a href="retos.html" class="stat-link">Ver retos <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon amber"><i class="fa-solid fa-user-clock"></i></div>
+              <div class="stat-value" id="st-pendientes">0</div>
+              <div class="stat-label">Postulaciones por revisar</div>
+              <a href="postulaciones.html" class="stat-link">Revisar <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green"><i class="fa-solid fa-folder-open"></i></div>
+              <div class="stat-value" id="st-curso">0</div>
+              <div class="stat-label">Proyectos en curso</div>
+              <a href="proyectos.html" class="stat-link">Ver proyectos <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple"><i class="fa-solid fa-award"></i></div>
+              <div class="stat-value" id="st-finalizados">0</div>
+              <div class="stat-label">Retos finalizados</div>
+              <a href="proyectos.html" class="stat-link">Ver resultados <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+          </div>
+
+          <div class="card-header" style="margin-bottom:14px;">
+            <h3 style="font-size:16px;">Tus retos recientes</h3>
+            <a href="retos.html">Ver todos</a>
+          </div>
+          <div class="posting-list" id="recientes"><div class="loading">Cargando...</div></div>
+        </div>
+
+        <div class="content-side">
+          <div class="card">
+            <div class="card-header"><h3>Proyectos en curso</h3><a href="proyectos.html">Ver todos</a></div>
+            <div id="en-curso"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Actividad reciente</h3></div>
+            <div class="activity-list" id="actividad"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    function alertaVerificacion(usuario) {
+      const estado = usuario.profile.verificationStatus;
+      if (estado === 'Verificado') return '';
+      if (estado === 'Rechazado') {
+        return '<div class="alert danger"><i class="fa-solid fa-circle-xmark"></i><div><strong>Tu organización fue rechazada</strong>' +
+          'Revisa que el NIT y los datos de tu perfil sean correctos y contacta al administrador.</div></div>';
+      }
+      return '<div class="alert warning"><i class="fa-solid fa-hourglass-half"></i><div><strong>Tu organización está en verificación</strong>' +
+        'El administrador revisará tus datos. Mientras tanto puedes crear retos como borrador; podrás publicarlos cuando estés verificado.</div></div>';
+    }
+
+    iniciarPanel('Organizacion').then(async (usuario) => {
+      document.getElementById('alerta').innerHTML = alertaVerificacion(usuario);
+      document.getElementById('saludo').textContent = '¡Hola, ' + usuario.name + '! 👋';
+
+      const [proyectos, postulaciones, notificaciones] = await Promise.all([
+        api('/me/projects?limit=100'),
+        api('/me/applications'),
+        api('/me/notifications?limit=6')
+      ]);
+      const retos = proyectos.data;
+      const contar = (estado) => retos.filter((r) => r.status === estado).length;
+      document.getElementById('st-publicados').textContent = contar('Publicado');
+      document.getElementById('st-curso').textContent = contar('En Proceso');
+      document.getElementById('st-finalizados').textContent = contar('Finalizado');
+      document.getElementById('st-pendientes').textContent = postulaciones.data.filter((p) => p.status === 'Pendiente').length;
+
+      document.getElementById('recientes').innerHTML = retos.length ? retos.slice(0, 5).map((r) => {
+        const [icono, color] = iconoCategoria(r.category);
+        return '<a href="proyecto.html?id=' + r.id + '" class="posting-card">' +
+          '<div class="stat-icon ' + color + '" style="margin:0;"><i class="fa-solid ' + icono + '"></i></div>' +
+          '<div class="posting-info"><div class="posting-title">' + esc(r.title) + '</div>' +
+          '<div class="posting-company">' + esc(r.category) + ' · ' + r.applicationsCount + ' postulaciones · ' + r.milestoneCount + ' hitos</div></div>' +
+          '<div class="posting-meta">' + badge(r.status) + '<div class="posting-time">' + haceCuanto(r.createdAt) + '</div></div></a>';
+      }).join('') : vacio('fa-briefcase', 'Todavía no has creado retos.', '<a href="publicar.html" class="btn-sm btn-blue">Publicar mi primer reto</a>');
+
+      const enCurso = retos.filter((r) => r.status === 'En Proceso');
+      document.getElementById('en-curso').innerHTML = enCurso.length ? enCurso.map((r) => {
+        const pct = porcentajeProyecto(r);
+        return '<a href="proyecto.html?id=' + r.id + '" class="progress-row" style="display:block;">' +
+          '<div class="progress-row-top"><span>' + esc(r.title) + '</span><span>' + pct + '%</span></div>' +
+          '<div class="progress-bar-track"><div class="progress-bar-fill" style="width:' + pct + '%;"></div></div>' +
+          '<div class="progress-row-sub">' + esc(r.assignedStudentName || '') + '</div></a>';
+      }).join('') : '<p class="bio" style="margin:0;">No hay proyectos en curso.</p>';
+
+      document.getElementById('actividad').innerHTML = notificaciones.data.length ? notificaciones.data.map((n) => {
+        const [icono, texto] = textoNotificacion(n);
+        return '<div class="activity-item"><div class="activity-icon"><i class="fa-solid ' + icono + '"></i></div>' +
+          '<div><div class="activity-title">' + esc(texto) + '</div><div class="activity-sub">' + haceCuanto(n.createdAt) + '</div></div></div>';
+      }).join('') : '<p class="bio" style="margin:0;">Sin actividad todavía.</p>';
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

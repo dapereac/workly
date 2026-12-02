@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Postulaciones</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="postulaciones" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div>
+              <h1>Postulaciones recibidas</h1>
+              <p>Revisa a los estudiantes interesados y elige a quién asignar cada reto.</p>
+            </div>
+            <select class="form-select" id="filtro-reto" style="width:auto;min-width:240px;" aria-label="Filtrar por reto">
+              <option value="">Todos los retos</option>
+            </select>
+          </div>
+          <div class="filter-pills" id="pills"></div>
+          <div id="lista"><div class="loading">Cargando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let postulaciones = [];
+    let filtro = 'Pendiente';
+
+    function tarjetaPostulacion(p) {
+      return '<div class="card" style="margin-bottom:14px;" data-searchable="' + esc(p.studentName + ' ' + p.projectTitle + ' ' + p.studentSkills.join(' ')) + '">' +
+        '<div class="project-top">' +
+          '<div style="display:flex;gap:12px;align-items:center;">' +
+            '<div class="avatar" style="width:44px;height:44px;">' + esc(iniciales(p.studentName)) + '</div>' +
+            '<div><div class="posting-title">' + esc(p.studentName) + '</div>' +
+            '<div class="posting-company">' + esc(p.studentCareer) + ' · ' + p.studentSemester + '.º semestre · ' + esc(p.studentUniversity) + '</div></div>' +
+          '</div>' +
+          '<div class="actions-row">' + htmlMatch(Math.round(p.matchingScore)) + badge(p.status) + '</div>' +
+        '</div>' +
+        '<div class="posting-company" style="margin:10px 0 6px;">Para el reto <a class="evidence-link" href="proyecto.html?id=' + p.projectId + '">' + esc(p.projectTitle) + '</a> · ' + haceCuanto(p.createdAt) + '</div>' +
+        '<div class="posting-tags">' + p.studentSkills.map((s) => '<span class="tag gray">' + esc(s) + '</span>').join('') + '</div>' +
+        '<p class="detail-text" style="margin:12px 0;background:var(--color-bg);padding:12px;border-radius:10px;">"' + esc(p.message) + '"</p>' +
+        '<div class="project-meta-row">' +
+          '<span><i class="fa-regular fa-clock"></i> ' + p.studentAvailability + ' h/semana' +
+          (p.studentGithubUrl ? ' · <a class="evidence-link" href="' + esc(p.studentGithubUrl) + '" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>' : '') + '</span>' +
+          (p.status === 'Pendiente'
+            ? '<div class="actions-row"><button class="btn-sm btn-danger" data-rechazar="' + p.id + '">Rechazar</button>' +
+              '<button class="btn-sm btn-success" data-aceptar="' + p.id + '"><i class="fa-solid fa-check"></i> Aceptar</button></div>'
+            : '') +
+        '</div>' +
+      '</div>';
+    }
+
+    function dibujar() {
+      const reto = document.getElementById('filtro-reto').value;
+      const base = postulaciones.filter((p) => !reto || p.projectId === reto);
+      const estados = ['Pendiente', 'Aceptada', 'Rechazada', 'Retirada'];
+      document.getElementById('pills').innerHTML = estados.map((e) =>
+        '<button class="filter-pill' + (filtro === e ? ' active' : '') + '" data-filter="' + e + '">' + e + ' (' + base.filter((p) => p.status === e).length + ')</button>').join('') +
+        '<button class="filter-pill' + (filtro === 'todos' ? ' active' : '') + '" data-filter="todos">Todas (' + base.length + ')</button>';
+      const lista = base.filter((p) => filtro === 'todos' || p.status === filtro);
+      document.getElementById('lista').innerHTML = lista.length
+        ? lista.map(tarjetaPostulacion).join('')
+        : vacio('fa-inbox', 'No hay postulaciones en este estado.');
+    }
+
+    async function recargar() {
+      postulaciones = (await api('/me/applications')).data;
+      dibujar();
+    }
+
+    activarPastillas(document.getElementById('pills'), (f) => {
+      filtro = f;
+      dibujar();
+    });
+    document.getElementById('filtro-reto').addEventListener('change', dibujar);
+
+    document.getElementById('lista').addEventListener('click', (e) => {
+      const aceptar = e.target.closest('[data-aceptar]');
+      const rechazar = e.target.closest('[data-rechazar]');
+      if (!aceptar && !rechazar) return;
+      const id = (aceptar || rechazar).dataset.aceptar || (aceptar || rechazar).dataset.rechazar;
+      const p = postulaciones.find((x) => x.id === id);
+      const texto = aceptar
+        ? '<p class="bio">Vas a asignar a <strong>' + esc(p.studentName) + '</strong> al reto "' + esc(p.projectTitle) + '". El reto pasará a <strong>En Proceso</strong> y las demás postulaciones pendientes se rechazarán automáticamente.</p>'
+        : '<p class="bio">Se le notificará a ' + esc(p.studentName) + ' que no fue seleccionado.</p>';
+      const modal = abrirModal(aceptar ? 'Aceptar postulación' : 'Rechazar postulación', texto +
+        '<div class="actions-row" style="justify-content:flex-end;"><button class="btn-sm btn-light" data-cerrar-modal>Volver</button>' +
+        '<button class="btn-sm ' + (aceptar ? 'btn-success' : 'btn-danger') + '" id="confirmar">' + (aceptar ? 'Sí, aceptar' : 'Sí, rechazar') + '</button></div>');
+      modal.querySelector('#confirmar').addEventListener('click', async (ev) => {
+        try {
+          await conBoton(ev.currentTarget, () => api('/applications/' + id + '/' + (aceptar ? 'accept' : 'reject'), { method: 'PATCH' }));
+          cerrarModal();
+          toast(aceptar ? '¡Estudiante asignado! El proyecto ya está en curso.' : 'Postulación rechazada');
+          await recargar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      });
+    });
+
+    iniciarPanel('Organizacion').then(async () => {
+      await recargar();
+      const retos = [...new Map(postulaciones.map((p) => [p.projectId, p.projectTitle])).entries()];
+      document.getElementById('filtro-reto').innerHTML += retos.map(([id, titulo]) => '<option value="' + id + '">' + esc(titulo) + '</option>').join('');
+      if (parametro('reto')) {
+        document.getElementById('filtro-reto').value = parametro('reto');
+        dibujar();
+      }
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

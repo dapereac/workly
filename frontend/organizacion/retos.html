@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mis retos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="retos" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div id="alerta"></div>
+          <div class="page-header">
+            <div>
+              <h1>Mis retos</h1>
+              <p>Administra tus borradores, publicaciones y retos en curso.</p>
+            </div>
+            <a href="publicar.html" class="btn-primary"><i class="fa-solid fa-plus"></i> Nuevo reto</a>
+          </div>
+          <div class="filter-pills" id="pills"></div>
+          <div class="posting-list" id="lista"><div class="loading">Cargando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    function alertaVerificacion(usuario) {
+      const estado = usuario.profile.verificationStatus;
+      if (estado === 'Verificado') return '';
+      if (estado === 'Rechazado') {
+        return '<div class="alert danger"><i class="fa-solid fa-circle-xmark"></i><div><strong>Tu organización fue rechazada</strong>' +
+          'Revisa que el NIT y los datos de tu perfil sean correctos y contacta al administrador.</div></div>';
+      }
+      return '<div class="alert warning"><i class="fa-solid fa-hourglass-half"></i><div><strong>Tu organización está en verificación</strong>' +
+        'El administrador revisará tus datos. Mientras tanto puedes crear retos como borrador; podrás publicarlos cuando estés verificado.</div></div>';
+    }
+
+    let retos = [];
+    let filtro = 'todos';
+
+    function dibujar() {
+      const estados = ['Borrador', 'Publicado', 'En Proceso', 'Finalizado', 'Cancelado'];
+      document.getElementById('pills').innerHTML =
+        '<button class="filter-pill' + (filtro === 'todos' ? ' active' : '') + '" data-filter="todos">Todos (' + retos.length + ')</button>' +
+        estados.map((e) => '<button class="filter-pill' + (filtro === e ? ' active' : '') + '" data-filter="' + e + '">' + e + ' (' + retos.filter((r) => r.status === e).length + ')</button>').join('');
+
+      const lista = retos.filter((r) => filtro === 'todos' || r.status === filtro);
+      document.getElementById('lista').innerHTML = lista.length ? lista.map((r) => {
+        const [icono, color] = iconoCategoria(r.category);
+        let acciones = '<a class="btn-sm btn-light" href="proyecto.html?id=' + r.id + '">Ver detalle</a>';
+        if (r.status === 'Borrador') {
+          acciones += '<a class="btn-sm btn-light" href="publicar.html?id=' + r.id + '"><i class="fa-solid fa-pen"></i> Editar</a>' +
+            '<button class="btn-sm btn-blue" data-publicar="' + r.id + '"><i class="fa-solid fa-rocket"></i> Publicar</button>';
+        }
+        if (['Borrador', 'Publicado', 'En Proceso'].includes(r.status)) {
+          acciones += '<button class="btn-sm btn-danger" data-cancelar="' + r.id + '">Cancelar</button>';
+        }
+        return '<div class="posting-card" data-searchable="' + esc(r.title + ' ' + r.technologies.join(' ')) + '">' +
+          '<div class="stat-icon ' + color + '" style="margin:0;"><i class="fa-solid ' + icono + '"></i></div>' +
+          '<div class="posting-info">' +
+            '<a href="proyecto.html?id=' + r.id + '" class="posting-title">' + esc(r.title) + '</a>' +
+            '<div class="posting-company">' + esc(r.category) + ' · ' + esc(r.difficulty) + ' · ' + dinero(r.payment) + ' · creado ' + haceCuanto(r.createdAt) + '</div>' +
+            '<div class="posting-tags">' + r.technologies.map((t) => '<span class="tag gray">' + esc(t) + '</span>').join('') + '</div>' +
+            '<div class="actions-row">' + acciones + '</div>' +
+          '</div>' +
+          '<div class="posting-meta">' + badge(r.status) +
+            '<div class="posting-time">' + r.applicationsCount + ' postulaciones</div></div>' +
+        '</div>';
+      }).join('') : vacio('fa-briefcase', 'No tienes retos en este estado.', '<a href="publicar.html" class="btn-sm btn-blue">Crear reto</a>');
+    }
+
+    async function recargar() {
+      retos = (await api('/me/projects?limit=100')).data;
+      dibujar();
+    }
+
+    activarPastillas(document.getElementById('pills'), (f) => {
+      filtro = f;
+      dibujar();
+    });
+
+    document.getElementById('lista').addEventListener('click', async (e) => {
+      const publicar = e.target.closest('[data-publicar]');
+      if (publicar) {
+        try {
+          await conBoton(publicar, () => api('/projects/' + publicar.dataset.publicar + '/publish', { method: 'PATCH' }));
+          toast('¡Reto publicado! Ya aparece en el catálogo de estudiantes.');
+          await recargar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      }
+      const cancelar = e.target.closest('[data-cancelar]');
+      if (cancelar) {
+        const modal = abrirModal('¿Cancelar este reto?', '<p class="bio">El reto quedará cancelado y ya no recibirá postulaciones ni entregas. Esta acción no se puede deshacer.</p>' +
+          '<div class="actions-row" style="justify-content:flex-end;"><button class="btn-sm btn-light" data-cerrar-modal>No, volver</button>' +
+          '<button class="btn-sm btn-danger" id="confirmar">Sí, cancelar reto</button></div>');
+        modal.querySelector('#confirmar').addEventListener('click', async () => {
+          try {
+            await api('/projects/' + cancelar.dataset.cancelar + '/cancel', { method: 'PATCH' });
+            cerrarModal();
+            toast('Reto cancelado');
+            await recargar();
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        });
+      }
+    });
+
+    iniciarPanel('Organizacion').then(async (usuario) => {
+      document.getElementById('alerta').innerHTML = alertaVerificacion(usuario);
+      await recargar();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

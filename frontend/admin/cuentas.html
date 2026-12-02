@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Verificar cuentas</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="cuentas" data-user-type="admin">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div><h1>Verificar cuentas</h1><p>Las organizaciones deben estar verificadas para publicar retos y los reclutadores para ver el talento.</p></div>
+          </div>
+          <div class="filter-pills" id="tipo">
+            <button class="filter-pill active" data-filter="organizations">Organizaciones</button>
+            <button class="filter-pill" data-filter="recruiters">Reclutadores</button>
+          </div>
+          <div class="filter-pills" id="estado">
+            <button class="filter-pill active" data-filter="Pendiente">Pendientes</button>
+            <button class="filter-pill" data-filter="Verificado">Verificadas</button>
+            <button class="filter-pill" data-filter="Rechazado">Rechazadas</button>
+            <button class="filter-pill" data-filter="">Todas</button>
+          </div>
+          <div class="card table-wrap"><table class="data-table" id="tabla"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script>
+    let tipo = 'organizations';
+    let estado = 'Pendiente';
+
+    async function cargar() {
+      const r = await api('/admin/' + tipo + (estado ? '?status=' + estado : ''));
+      const esOrg = tipo === 'organizations';
+      const tabla = document.getElementById('tabla');
+      if (!r.data.length) {
+        tabla.innerHTML = '<tr><td>' + vacio('fa-shield-halved', 'No hay cuentas en este estado.') + '</td></tr>';
+        return;
+      }
+      tabla.innerHTML = '<thead><tr><th>Nombre</th><th>' + (esOrg ? 'NIT / Tipo' : 'Empresa / Cargo') + '</th><th>Registro</th><th>Estado</th><th></th></tr></thead><tbody>' +
+        r.data.map((u) => {
+          const p = u.profile;
+          const detalle = esOrg ? esc(p.nit) + '<div class="milestone-sub">' + esc(p.organizationType) + ' · ' + esc(p.sector) + '</div>'
+                                : esc(p.company) + '<div class="milestone-sub">' + esc(p.position) + '</div>';
+          return '<tr data-searchable="' + esc(u.name + ' ' + u.email) + '"><td><strong>' + esc(u.name) + '</strong><div class="milestone-sub">' + esc(u.email) + '</div></td>' +
+            '<td>' + detalle + '</td><td>' + fecha(u.createdAt) + '</td><td>' + badge(p.verificationStatus) + '</td>' +
+            '<td><div class="actions-row" style="justify-content:flex-end;">' +
+              (p.verificationStatus !== 'Verificado' ? '<button class="btn-sm btn-success" data-verificar="' + u.id + '" data-estado="Verificado">Verificar</button>' : '') +
+              (p.verificationStatus !== 'Rechazado' ? '<button class="btn-sm btn-danger" data-verificar="' + u.id + '" data-estado="Rechazado">Rechazar</button>' : '') +
+            '</div></td></tr>';
+        }).join('') + '</tbody>';
+    }
+
+    activarPastillas(document.getElementById('tipo'), (f) => { tipo = f; cargar(); });
+    activarPastillas(document.getElementById('estado'), (f) => { estado = f; cargar(); });
+
+    document.getElementById('tabla').addEventListener('click', async (e) => {
+      const boton = e.target.closest('[data-verificar]');
+      if (!boton) return;
+      try {
+        await conBoton(boton, () => api('/admin/' + tipo + '/' + boton.dataset.verificar + '/verify', { method: 'PATCH', body: { status: boton.dataset.estado } }));
+        toast(boton.dataset.estado === 'Verificado' ? 'Cuenta verificada' : 'Cuenta rechazada');
+        await cargar();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+
+    iniciarPanel('Administrador').then(cargar).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mis proyectos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="proyectos" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div>
+              <h1>Mis proyectos</h1>
+              <p>Entrega tus hitos con enlaces a GitHub y sigue tu avance.</p>
+            </div>
+          </div>
+          <h2 class="section-title">En curso</h2>
+          <div id="en-curso"><div class="loading">Cargando...</div></div>
+          <h2 class="section-title" style="margin-top:28px;">Finalizados</h2>
+          <div id="finalizados"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    iniciarPanel('Estudiante').then(async () => {
+      const r = await api('/me/projects?limit=100');
+      const enCurso = r.data.filter((p) => p.status === 'En Proceso');
+      const finalizados = r.data.filter((p) => p.status === 'Finalizado' || p.status === 'Cancelado');
+      document.getElementById('en-curso').innerHTML = enCurso.length
+        ? enCurso.map((p) => tarjetaProyecto(p, 'Estudiante')).join('')
+        : vacio('fa-folder-open', 'Aún no tienes proyectos en curso. Cuando una organización acepte tu postulación, aparecerá aquí.', '<a href="retos.html" class="btn-sm btn-blue">Explorar retos</a>');
+      document.getElementById('finalizados').innerHTML = finalizados.length
+        ? finalizados.map((p) => tarjetaProyecto(p, 'Estudiante')).join('')
+        : '<p class="bio">Todavía no has terminado ningún proyecto.</p>';
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

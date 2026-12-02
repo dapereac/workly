@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mis postulaciones</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="postulaciones" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div>
+              <h1>Mis postulaciones</h1>
+              <p>Sigue el estado de cada reto al que te postulaste.</p>
+            </div>
+            <a href="retos.html" class="btn-primary"><i class="fa-solid fa-compass"></i> Buscar más retos</a>
+          </div>
+          <div class="filter-pills" id="pills"></div>
+          <div class="posting-list" id="lista"><div class="loading">Cargando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let postulaciones = [];
+    let filtro = 'todos';
+
+    function dibujar() {
+      const estados = ['Pendiente', 'Aceptada', 'Rechazada', 'Retirada'];
+      document.getElementById('pills').innerHTML =
+        '<button class="filter-pill' + (filtro === 'todos' ? ' active' : '') + '" data-filter="todos">Todas (' + postulaciones.length + ')</button>' +
+        estados.map((e) => '<button class="filter-pill' + (filtro === e ? ' active' : '') + '" data-filter="' + e + '">' + e + ' (' + postulaciones.filter((p) => p.status === e).length + ')</button>').join('');
+
+      const lista = postulaciones.filter((p) => filtro === 'todos' || p.status === filtro);
+      document.getElementById('lista').innerHTML = lista.length ? lista.map((p) =>
+        '<div class="posting-card" data-searchable="' + esc(p.projectTitle + ' ' + p.organizationName) + '">' +
+          '<div class="posting-logo" style="background:' + colorDe(p.organizationName) + ';">' + esc(iniciales(p.organizationName)) + '</div>' +
+          '<div class="posting-info">' +
+            '<a href="reto.html?id=' + p.projectId + '" class="posting-title">' + esc(p.projectTitle) + '</a>' +
+            '<div class="posting-company">' + esc(p.organizationName) + ' · Postulado ' + haceCuanto(p.createdAt) + '</div>' +
+            '<div class="actions-row">' + htmlMatch(Math.round(p.matchingScore)) +
+            '<button class="btn-sm btn-light" data-ver="' + p.id + '">Ver mi propuesta</button>' +
+            (p.status === 'Pendiente' ? '<button class="btn-sm btn-danger" data-retirar="' + p.id + '">Retirar</button>' : '') +
+            (p.status === 'Aceptada' ? '<a class="btn-sm btn-blue" href="proyecto.html?id=' + p.projectId + '">Ir al proyecto</a>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="posting-meta">' + badge(p.status) + '</div>' +
+        '</div>'
+      ).join('') : vacio('fa-file-lines', 'No tienes postulaciones en este estado.', '<a href="retos.html" class="btn-sm btn-blue">Explorar retos</a>');
+    }
+
+    activarPastillas(document.getElementById('pills'), (f) => {
+      filtro = f;
+      dibujar();
+    });
+
+    document.getElementById('lista').addEventListener('click', (e) => {
+      const ver = e.target.closest('[data-ver]');
+      if (ver) {
+        const p = postulaciones.find((x) => x.id === ver.dataset.ver);
+        abrirModal('Tu propuesta para "' + p.projectTitle + '"', '<p class="detail-text">' + esc(p.message) + '</p>');
+      }
+      const retirar = e.target.closest('[data-retirar]');
+      if (retirar) {
+        const modal = abrirModal('¿Retirar postulación?', '<p class="bio">La organización ya no verá tu postulación. Esta acción no se puede deshacer.</p>' +
+          '<div class="actions-row" style="justify-content:flex-end;"><button class="btn-sm btn-light" data-cerrar-modal>Cancelar</button>' +
+          '<button class="btn-sm btn-danger" id="confirmar">Sí, retirar</button></div>');
+        modal.querySelector('#confirmar').addEventListener('click', async () => {
+          try {
+            const r = await api('/applications/' + retirar.dataset.retirar + '/withdraw', { method: 'PATCH' });
+            postulaciones = postulaciones.map((p) => (p.id === r.data.id ? r.data : p));
+            cerrarModal();
+            toast('Postulación retirada');
+            dibujar();
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        });
+      }
+    });
+
+    iniciarPanel('Estudiante').then(async () => {
+      const r = await api('/me/applications?limit=100');
+      postulaciones = r.data;
+      dibujar();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

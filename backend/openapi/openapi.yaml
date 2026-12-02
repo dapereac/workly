@@ -1,0 +1,2635 @@
+openapi: 3.1.0
+info:
+  title: Del Aula al Mercado — API
+  version: 1.0.0
+  description: |
+    API REST de la plataforma de voluntariado técnico **Del Aula al Mercado**.
+    Cubre autenticación, publicación de retos, postulaciones, hitos,
+    evaluación, certificados auditables y consulta de talento.
+
+    ### Autenticación
+    La mayoría de operaciones requieren un JWT en el encabezado
+    `Authorization: Bearer <accessToken>`. Los tokens se obtienen en
+    `/api/v1/auth/login` o en los endpoints de registro.
+  contact:
+    name: Equipo Del Aula al Mercado
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:3000
+    description: Entorno local / Docker Compose
+tags:
+  - name: Health
+    description: Estado del servicio
+  - name: Auth
+    description: Registro, autenticación y sesión
+  - name: Projects
+    description: Retos técnicos y catálogo
+  - name: Applications
+    description: Postulaciones de estudiantes
+  - name: Milestones
+    description: Entregables y evidencias
+  - name: Certificates
+    description: Emisión y verificación de certificados
+  - name: Talent
+    description: Catálogo de talento auditado
+  - name: Admin
+    description: Verificación y métricas administrativas
+  - name: Me
+    description: Recursos del usuario autenticado
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Estado del servicio
+      responses:
+        '200':
+          description: Servicio activo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /ready:
+    get:
+      tags: [Health]
+      operationId: getReady
+      summary: Disponibilidad de la base de datos
+      responses:
+        '200':
+          description: Servicio listo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+        '503':
+          description: Base de datos no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+
+  /metrics:
+    get:
+      tags: [Health]
+      operationId: getPrometheusMetrics
+      summary: Métricas en formato Prometheus
+      description: Endpoint interno consumido por VictoriaMetrics.
+      responses:
+        '200':
+          description: Métricas de proceso, HTTP, pool y negocio
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /api/v1/auth/register/student:
+    post:
+      tags: [Auth]
+      operationId: registerStudent
+      summary: Registrar estudiante
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterStudentRequest'
+            examples:
+              estudiante:
+                summary: Estudiante de Ingeniería de Sistemas
+                value:
+                  name: Ana María Restrepo
+                  email: ana.restrepo@udea.edu.co
+                  password: Estudiante123!
+                  university: Universidad de Antioquia
+                  career: Ingeniería de Sistemas
+                  semester: 8
+                  skills: [React, Node.js, PostgreSQL, Git]
+      responses:
+        '201':
+          description: Estudiante registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/register/organization:
+    post:
+      tags: [Auth]
+      operationId: registerOrganization
+      summary: Registrar organización
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterOrganizationRequest'
+            examples:
+              organizacion:
+                summary: Fundación con necesidad de software
+                value:
+                  name: Fundación Semilla Digital
+                  email: contacto@fundacionsemilla.org
+                  password: Organizacion123!
+                  nit: 900123456-7
+                  sector: Educación
+                  organizationType: Fundación
+      responses:
+        '201':
+          description: Organización registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/register/recruiter:
+    post:
+      tags: [Auth]
+      operationId: registerRecruiter
+      summary: Registrar reclutador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRecruiterRequest'
+            examples:
+              reclutador:
+                summary: Reclutador de una empresa
+                value:
+                  name: Carlos Gómez
+                  email: carlos.gomez@techcolombia.co
+                  password: Reclutador123!
+                  company: Tech Colombia
+                  position: Líder de selección
+      responses:
+        '201':
+          description: Reclutador registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/bootstrap-admin:
+    post:
+      tags: [Auth]
+      operationId: bootstrapAdmin
+      summary: Crear el primer administrador
+      description: |
+        Solo funciona si no existe ningún administrador. Requiere el
+        encabezado `X-Bootstrap-Token` con el valor de `BOOTSTRAP_TOKEN`.
+      security:
+        - bootstrapAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BootstrapAdminRequest'
+            examples:
+              admin:
+                summary: Administrador inicial
+                value:
+                  name: Administrador Del Aula
+                  email: admin@del-aula.local
+                  password: Admin123!
+      responses:
+        '201':
+          description: Administrador creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              login:
+                summary: Credenciales de estudiante
+                value:
+                  email: ana.restrepo@udea.edu.co
+                  password: Estudiante123!
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      summary: Renovar tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            examples:
+              refresh:
+                summary: Refresh token emitido al iniciar sesión
+                value:
+                  refreshToken: 6f1c2f3a9c4e5b6d7a8f9e0c1d2b3a4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
+      responses:
+        '200':
+          description: Tokens renovados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Cerrar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            examples:
+              logout:
+                summary: Refresh token a revocar
+                value:
+                  refreshToken: 6f1c2f3a9c4e5b6d7a8f9e0c1d2b3a4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
+      responses:
+        '204':
+          description: Sesión cerrada
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: Perfil del usuario autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/projects:
+    post:
+      tags: [Projects]
+      operationId: createProject
+      summary: Crear un reto técnico
+      description: Crea el proyecto en estado `Borrador` con sus hitos.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+            examples:
+              reto:
+                summary: Reto de automatización de inventario
+                value:
+                  title: Automatización de inventario para fundación
+                  description: Digitalizar el control de inventario y donaciones de la fundación con una aplicación web.
+                  technologies: [React, Node.js, PostgreSQL, Docker]
+                  startDate: '2027-01-15'
+                  endDate: '2027-04-30'
+                  milestones:
+                    - description: Modelo de datos y API de inventario
+                      dueDate: '2027-02-15'
+                    - description: Panel web de inventario y reportes
+                      dueDate: '2027-03-30'
+                    - description: Despliegue y capacitación
+                      dueDate: '2027-04-30'
+      responses:
+        '201':
+          description: Proyecto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [Projects]
+      operationId: listProjects
+      summary: Catálogo de retos publicados
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Technology'
+      responses:
+        '200':
+          description: Lista paginada de proyectos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/projects/{projectId}:
+    get:
+      tags: [Projects]
+      operationId: getProject
+      summary: Detalle de un proyecto
+      description: Los proyectos en borrador solo son visibles para su organización y administradores.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Proyecto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Projects]
+      operationId: updateDraftProject
+      summary: Editar un reto en borrador
+      description: Solo se pueden editar retos en estado Borrador. Reemplaza los hitos.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+            example:
+              title: Dashboard de donaciones
+              description: Tablero con las donaciones por mes y por sede de la fundación.
+              technologies: [Python, SQL]
+              category: Datos
+              modality: Remoto
+              difficulty: Intermedio
+              milestones:
+                - description: Tablero publicado
+                  dueDate: '2030-03-01'
+      responses:
+        '200':
+          description: Borrador actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/projects/{projectId}/publish:
+    patch:
+      tags: [Projects]
+      operationId: publishProject
+      summary: Publicar un reto
+      description: Requiere que la organización esté verificada y que el proyecto tenga hitos.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Proyecto publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/projects/{projectId}/cancel:
+    patch:
+      tags: [Projects]
+      operationId: cancelProject
+      summary: Cancelar un proyecto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Proyecto cancelado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/projects/{projectId}/applications:
+    get:
+      tags: [Applications]
+      operationId: listProjectApplications
+      summary: Postulaciones de un proyecto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Postulaciones ordenadas por coincidencia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Applications]
+      operationId: applyToProject
+      summary: Postularse a un reto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyRequest'
+            examples:
+              postulacion:
+                summary: Propuesta de una estudiante
+                value:
+                  message: Me interesa aportar en el módulo de inventario con React y Node.js. Tengo experiencia en proyectos académicos y disponibilidad de 12 horas semanales.
+      responses:
+        '201':
+          description: Postulación creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/projects/{projectId}/milestones:
+    get:
+      tags: [Milestones]
+      operationId: listProjectMilestones
+      summary: Hitos de un proyecto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Lista de hitos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/projects/{projectId}/matches:
+    get:
+      tags: [Projects]
+      operationId: listProjectMatches
+      summary: Estudiantes recomendados para un reto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Estudiantes ordenados por coincidencia de habilidades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/projects/{projectId}/evaluation:
+    get:
+      tags: [Projects]
+      operationId: getProjectEvaluation
+      summary: Evaluación y calificación de un proyecto
+      description: Devuelve la evaluación de la organización y la calificación que dio el estudiante.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Evaluación del proyecto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Certificates]
+      operationId: evaluateProject
+      summary: Evaluar y cerrar un proyecto
+      description: |
+        Registra la evaluación final, marca el proyecto como `Finalizado` y
+        emite el certificado. Es idempotente: si el proyecto ya fue cerrado,
+        devuelve la evaluación y el certificado existentes con `idempotent: true`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationRequest'
+            examples:
+              evaluacion:
+                summary: Cierre con evaluación destacada
+                value:
+                  score: 5
+                  comment: Cumplió todos los hitos con calidad, buena comunicación y documentación impecable.
+                  role: Desarrolladora Full Stack
+                  repositoryUrl: https://github.com/fundacion-semilla/inventario
+                  deploymentUrl: https://inventario.fundacionsemilla.org
+                  experienceMonths: 4
+      responses:
+        '201':
+          description: Evaluación registrada y certificado emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResponse'
+        '200':
+          description: Proyecto ya cerrado; se devuelve el resultado existente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/projects/{projectId}/certificate:
+    get:
+      tags: [Certificates]
+      operationId: getProjectCertificate
+      summary: Certificado de un proyecto
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Certificado del proyecto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/applications/{applicationId}/accept:
+    patch:
+      tags: [Applications]
+      operationId: acceptApplication
+      summary: Aceptar una postulación
+      description: Asigna el proyecto al estudiante y rechaza las demás postulaciones pendientes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Postulación aceptada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/applications/{applicationId}/reject:
+    patch:
+      tags: [Applications]
+      operationId: rejectApplication
+      summary: Rechazar una postulación
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Postulación rechazada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/applications/{applicationId}/withdraw:
+    patch:
+      tags: [Applications]
+      operationId: withdrawApplication
+      summary: Retirar una postulación
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Postulación retirada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/milestones/{milestoneId}/complete:
+    patch:
+      tags: [Milestones]
+      operationId: completeMilestone
+      summary: Completar un hito con evidencia
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MilestoneId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteMilestoneRequest'
+            examples:
+              evidencia:
+                summary: Pull request del hito
+                value:
+                  evidenceUrl: https://github.com/fundacion-semilla/inventario/pull/12
+      responses:
+        '200':
+          description: Hito completado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/milestones/{milestoneId}/reopen:
+    patch:
+      tags: [Milestones]
+      operationId: reopenMilestone
+      summary: Reabrir un hito
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MilestoneId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenMilestoneRequest'
+            examples:
+              reapertura:
+                summary: Evidencia incompleta
+                value:
+                  reason: La evidencia no incluye las pruebas del módulo de reportes.
+      responses:
+        '200':
+          description: Hito reabierto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/certificates/verify/{qrCode}:
+    get:
+      tags: [Certificates]
+      operationId: verifyCertificate
+      summary: Verificar un certificado por QR
+      description: Endpoint público; no requiere autenticación.
+      parameters:
+        - $ref: '#/components/parameters/QrCode'
+      responses:
+        '200':
+          description: Certificado verificado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/certificates/{certificateId}:
+    get:
+      tags: [Certificates]
+      operationId: getCertificate
+      summary: Consultar un certificado por ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CertificateId'
+      responses:
+        '200':
+          description: Certificado encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/certificates/{certificateId}/revoke:
+    post:
+      tags: [Certificates]
+      operationId: revokeCertificate
+      summary: Revocar un certificado
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CertificateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeCertificateRequest'
+            examples:
+              revocacion:
+                summary: Revocación por fraude
+                value:
+                  reason: La evidencia del repositorio fue alterada después de la emisión.
+      responses:
+        '200':
+          description: Certificado revocado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/talent:
+    get:
+      tags: [Talent]
+      operationId: listTalent
+      summary: Catálogo de talento con certificados vigentes
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Skill'
+        - $ref: '#/components/parameters/Technology'
+      responses:
+        '200':
+          description: Talento certificado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TalentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/me/projects:
+    get:
+      tags: [Me]
+      operationId: listMyProjects
+      summary: Proyectos del usuario autenticado
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Technology'
+      responses:
+        '200':
+          description: Proyectos propios o asignados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/me/applications:
+    get:
+      tags: [Me]
+      operationId: listMyApplications
+      summary: Postulaciones del estudiante autenticado
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Postulaciones del estudiante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/me/notifications:
+    get:
+      tags: [Me]
+      operationId: listMyNotifications
+      summary: Notificaciones del usuario autenticado
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Notificaciones del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/admin/organizations/{organizationId}/verify:
+    patch:
+      tags: [Admin]
+      operationId: verifyOrganization
+      summary: Verificar o rechazar una organización
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOrganizationRequest'
+            examples:
+              verificacion:
+                summary: Aprobar una organización
+                value:
+                  status: Verificado
+      responses:
+        '200':
+          description: Organización verificada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyOrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/admin/metrics:
+    get:
+      tags: [Admin]
+      operationId: getMetrics
+      summary: Métricas generales de la plataforma
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Métricas de usuarios, proyectos y certificados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/audit:
+    get:
+      tags: [Admin]
+      operationId: listAudit
+      summary: Registro de auditoría
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+            example: CERTIFICATE_ISSUED
+        - name: entity
+          in: query
+          required: false
+          schema:
+            type: string
+            example: certificate
+        - name: actorId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Eventos de auditoría
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/projects/{projectId}/rating:
+    post:
+      tags: [Projects]
+      operationId: rateExperience
+      summary: El estudiante califica la experiencia
+      description: Solo el estudiante asignado, una vez el proyecto está finalizado.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingRequest'
+            example:
+              score: 5
+              comment: La fundación siempre respondió rápido y me dio retroalimentación clara.
+      responses:
+        '201':
+          description: Calificación guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/milestones/{milestoneId}/approve:
+    patch:
+      tags: [Milestones]
+      operationId: approveMilestone
+      summary: Aprobar un hito en revisión
+      description: La organización aprueba un hito En Revisión que tiene evidencia y pasa a Completado.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MilestoneId'
+      responses:
+        '200':
+          description: Hito aprobado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MilestoneResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/certificates/verify/{qrCode}/download:
+    get:
+      tags: [Certificates]
+      operationId: downloadCertificate
+      summary: Descargar el certificado (PDF o JSON)
+      description: Usa CertificadoFactory para generar el formato pedido. Es público como la verificación.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/QrCode'
+        - name: formato
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pdf, json]
+            default: pdf
+            example: pdf
+      responses:
+        '200':
+          description: Archivo del certificado
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: object
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/certificates/verify/{qrCode}/commits:
+    get:
+      tags: [Certificates]
+      operationId: getCertificateCommits
+      summary: Últimos commits del repositorio certificado
+      description: Consulta GitHub a través de GitHubFacade. Si GitHub no responde devuelve una lista vacía.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/QrCode'
+      responses:
+        '200':
+          description: Commits del repositorio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/me/notifications/read:
+    patch:
+      tags: [Me]
+      operationId: markNotificationsRead
+      summary: Marcar mis notificaciones como leídas
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Notificaciones marcadas como leídas
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/me/profile:
+    patch:
+      tags: [Me]
+      operationId: updateMyProfile
+      summary: Editar mi perfil
+      description: Los campos dependen del rol (estudiante, organización o reclutador).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+            example:
+              name: Ana María Restrepo
+              university: Universidad de Antioquia
+              career: Ingeniería de Sistemas
+              semester: 8
+              skills: [React, Node.js, PostgreSQL]
+              bio: Me gusta el desarrollo web
+              location: Medellín
+              githubUrl: https://github.com/ana
+              availabilityHours: 12
+      responses:
+        '200':
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/me/plan:
+    patch:
+      tags: [Me]
+      operationId: changeMyPlan
+      summary: Cambiar mi plan
+      description: Estudiantes Gratuito/Premium y organizaciones Gratuito/Destacado. Es una activación de prueba sin cobro.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan]
+              properties:
+                plan:
+                  type: string
+                  enum: [Gratuito, Premium, Destacado]
+            example:
+              plan: Premium
+      responses:
+        '200':
+          description: Plan actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/me/certificates:
+    get:
+      tags: [Me]
+      operationId: listMyCertificates
+      summary: Mis certificados
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Certificados del estudiante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/me/ratings:
+    get:
+      tags: [Me]
+      operationId: listMyRatings
+      summary: Calificaciones que recibió mi organización
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Calificaciones y promedio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/organizations:
+    get:
+      tags: [Admin]
+      operationId: listOrganizations
+      summary: Listar organizaciones
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VerificationStatus'
+      responses:
+        '200':
+          description: Organizaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/recruiters:
+    get:
+      tags: [Admin]
+      operationId: listRecruiters
+      summary: Listar reclutadores
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VerificationStatus'
+      responses:
+        '200':
+          description: Reclutadores
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/recruiters/{recruiterId}/verify:
+    patch:
+      tags: [Admin]
+      operationId: verifyRecruiter
+      summary: Verificar o rechazar un reclutador
+      description: Solo los reclutadores verificados pueden ver el catálogo de talento.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecruiterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOrganizationRequest'
+            example:
+              status: Verificado
+      responses:
+        '200':
+          description: Reclutador revisado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/certificates:
+    get:
+      tags: [Admin]
+      operationId: listAllCertificates
+      summary: Listar todos los certificados (incluye revocados)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+      responses:
+        '200':
+          description: Certificados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TalentListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/qr:
+    get:
+      tags: [Certificates]
+      operationId: getQrImage
+      summary: Generar un código QR en SVG
+      security: []
+      parameters:
+        - name: texto
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 500
+            example: http://localhost:3000/verificar.html?codigo=cert_5f2a9c7d4e1b8a6f3c0d9e2a7b4c1d8e
+      responses:
+        '200':
+          description: Imagen SVG del QR
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido en /api/v1/auth/login
+    bootstrapAuth:
+      type: apiKey
+      in: header
+      name: X-Bootstrap-Token
+      description: Token configurado en BOOTSTRAP_TOKEN
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+        example: 10
+    Q:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+        example: inventario
+    Technology:
+      name: technology
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 60
+        example: React
+    Skill:
+      name: skill
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 60
+        example: Node.js
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 11111111-1111-4111-8111-111111111111
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 22222222-2222-4222-8222-222222222222
+    MilestoneId:
+      name: milestoneId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 33333333-3333-4333-8333-333333333333
+    CertificateId:
+      name: certificateId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 44444444-4444-4444-8444-444444444444
+    QrCode:
+      name: qrCode
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 5
+        example: cert_5f2a9c7d4e1b8a6f3c0d9e2a7b4c1d8e
+    RecruiterId:
+      name: recruiterId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 66666666-6666-4666-8666-666666666666
+    VerificationStatus:
+      name: status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [Pendiente, Verificado, Rechazado]
+        example: Pendiente
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 55555555-5555-4555-8555-555555555555
+
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: No autenticado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Se requiere un token Bearer
+            requestId: 0f6c8f3a-1d2e-4f5a-9b6c-7d8e9f0a1b2c
+    Forbidden:
+      description: Sin permisos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflicto con el estado actual
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Error interno
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    DataResponse:
+      type: object
+      required: [data]
+      properties:
+        data: {}
+
+    RatingRequest:
+      type: object
+      required: [score, comment]
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          minLength: 10
+          maxLength: 1000
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Datos inválidos
+        details:
+          type: object
+          additionalProperties: true
+    ErrorResponse:
+      type: object
+      required: [error, requestId]
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+        requestId:
+          type: string
+          example: 0f6c8f3a-1d2e-4f5a-9b6c-7d8e9f0a1b2c
+
+    StudentProfile:
+      type: object
+      required: [university, career, semester, skills, subscriptionLevel]
+      properties:
+        university:
+          type: string
+          example: Universidad de Antioquia
+        career:
+          type: string
+          example: Ingeniería de Sistemas
+        semester:
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 8
+        skills:
+          type: array
+          items:
+            type: string
+          example: [React, Node.js, PostgreSQL, Git]
+        subscriptionLevel:
+          type: string
+          enum: [Gratuito, Premium]
+          example: Gratuito
+        bio:
+          type: [string, 'null']
+        location:
+          type: [string, 'null']
+        githubUrl:
+          type: [string, 'null']
+        linkedinUrl:
+          type: [string, 'null']
+        portfolioUrl:
+          type: [string, 'null']
+        availabilityHours:
+          type: integer
+          minimum: 1
+          maximum: 60
+          example: 12
+
+    OrganizationProfile:
+      type: object
+      required: [nit, sector, organizationType, subscriptionLevel, verificationStatus]
+      properties:
+        nit:
+          type: string
+          example: 900123456-7
+        sector:
+          type: string
+          example: Educación
+        organizationType:
+          type: string
+          enum: [Microempresa, Fundación, PYME, Otro]
+          example: Fundación
+        subscriptionLevel:
+          type: string
+          example: Gratuito
+        verificationStatus:
+          type: string
+          enum: [Pendiente, Verificado, Rechazado]
+          example: Verificado
+        verifiedAt:
+          type: [string, 'null']
+          format: date-time
+        description:
+          type: [string, 'null']
+        website:
+          type: [string, 'null']
+        location:
+          type: [string, 'null']
+
+    RecruiterProfile:
+      type: object
+      required: [company, position]
+      properties:
+        company:
+          type: string
+          example: Tech Colombia
+        position:
+          type: string
+          example: Líder de selección
+        verificationStatus:
+          type: string
+          enum: [Pendiente, Verificado, Rechazado]
+        verifiedAt:
+          type: [string, 'null']
+          format: date-time
+
+    User:
+      type: object
+      required: [id, name, email, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Ana María Restrepo
+        email:
+          type: string
+          format: email
+          example: ana.restrepo@udea.edu.co
+        role:
+          type: string
+          enum: [Estudiante, Organizacion, Reclutador, Administrador]
+        createdAt:
+          type: string
+          format: date-time
+        profile:
+          oneOf:
+            - $ref: '#/components/schemas/StudentProfile'
+            - $ref: '#/components/schemas/OrganizationProfile'
+            - $ref: '#/components/schemas/RecruiterProfile'
+            - type: 'null'
+
+    AuthData:
+      type: object
+      required: [user, accessToken, refreshToken, tokenType, expiresIn]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        accessToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          example: 6f1c2f3a9c4e5b6d7a8f9e0c1d2b3a4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          example: 900
+
+    AuthResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthData'
+
+    UserResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/User'
+
+    RegisterStudentRequest:
+      type: object
+      required: [name, email, password, university, career, semester, skills]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        university:
+          type: string
+        career:
+          type: string
+        semester:
+          type: integer
+          minimum: 1
+          maximum: 12
+        skills:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: string
+
+    RegisterOrganizationRequest:
+      type: object
+      required: [name, email, password, nit, sector, organizationType]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        nit:
+          type: string
+          example: 900123456-7
+        sector:
+          type: string
+        organizationType:
+          type: string
+          enum: [Microempresa, Fundación, PYME, Otro]
+
+    RegisterRecruiterRequest:
+      type: object
+      required: [name, email, password, company, position]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        company:
+          type: string
+        position:
+          type: string
+
+    BootstrapAdminRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          minLength: 20
+
+    Milestone:
+      type: object
+      required: [id, projectId, description, dueDate, status, orderIndex]
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          example: Modelo de datos y API de inventario
+        dueDate:
+          type: string
+          format: date
+          example: '2027-02-15'
+        status:
+          type: string
+          enum: [Pendiente, En Revisión, Completado]
+        evidenceUrl:
+          type: [string, 'null']
+          format: uri
+        completedAt:
+          type: [string, 'null']
+          format: date-time
+        completedBy:
+          type: [string, 'null']
+          format: uuid
+        orderIndex:
+          type: integer
+          example: 0
+        reviewComment:
+          type: [string, 'null']
+          example: Falta la búsqueda por documento
+
+    Project:
+      type: object
+      required:
+        [id, organizationId, organizationName, title, description, technologies, status, createdAt, updatedAt, milestones]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        assignedStudentId:
+          type: [string, 'null']
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        technologies:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+          enum: [Desarrollo Web, Datos, Diseño UI/UX, Automatización, Móvil]
+        modality:
+          type: string
+          enum: [Remoto, Híbrido, Presencial]
+        difficulty:
+          type: string
+          enum: [Principiante, Intermedio, Avanzado]
+        payment:
+          type: [integer, 'null']
+          example: 500000
+        status:
+          type: string
+          enum: [Borrador, Publicado, En Proceso, Finalizado, Cancelado]
+        startDate:
+          type: [string, 'null']
+          format: date
+        endDate:
+          type: [string, 'null']
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Milestone'
+
+    ProjectSummary:
+      type: object
+      required:
+        [id, organizationId, organizationName, title, description, technologies, status, createdAt, milestoneCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        technologies:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+          enum: [Desarrollo Web, Datos, Diseño UI/UX, Automatización, Móvil]
+        modality:
+          type: string
+          enum: [Remoto, Híbrido, Presencial]
+        difficulty:
+          type: string
+          enum: [Principiante, Intermedio, Avanzado]
+        payment:
+          type: [integer, 'null']
+          example: 500000
+        status:
+          type: string
+          enum: [Borrador, Publicado, En Proceso, Finalizado, Cancelado]
+        startDate:
+          type: [string, 'null']
+          format: date
+        endDate:
+          type: [string, 'null']
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+        milestoneCount:
+          type: integer
+          example: 3
+
+    CreateProjectRequest:
+      type: object
+      required: [title, description, technologies, milestones]
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 140
+        description:
+          type: string
+          minLength: 20
+          maxLength: 5000
+        technologies:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+        category:
+          type: string
+          enum: [Desarrollo Web, Datos, Diseño UI/UX, Automatización, Móvil]
+        modality:
+          type: string
+          enum: [Remoto, Híbrido, Presencial]
+        difficulty:
+          type: string
+          enum: [Principiante, Intermedio, Avanzado]
+        payment:
+          type: [integer, 'null']
+          example: 500000
+        startDate:
+          type: [string, 'null']
+          format: date
+        endDate:
+          type: [string, 'null']
+          format: date
+        milestones:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [description, dueDate]
+            properties:
+              description:
+                type: string
+                minLength: 5
+                maxLength: 500
+              dueDate:
+                type: string
+                format: date
+
+    ProjectResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Project'
+
+    PaginationMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 1
+        totalPages:
+          type: integer
+          example: 1
+
+    ProjectListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Application:
+      type: object
+      required:
+        [id, projectId, projectTitle, organizationId, projectStatus, studentId, studentName, studentUniversity, studentSkills, message, status, matchingScore, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectTitle:
+          type: string
+        organizationId:
+          type: string
+          format: uuid
+        projectStatus:
+          type: string
+          enum: [Borrador, Publicado, En Proceso, Finalizado, Cancelado]
+        studentId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        studentUniversity:
+          type: string
+        studentSkills:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum: [Pendiente, Aceptada, Rechazada, Retirada]
+        matchingScore:
+          type: number
+          format: float
+          example: 75
+        createdAt:
+          type: string
+          format: date-time
+
+    ApplyRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 20
+          maxLength: 2000
+
+    ApplicationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Application'
+
+    ApplicationListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AcceptApplicationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [application, project]
+          properties:
+            application:
+              $ref: '#/components/schemas/Application'
+            project:
+              $ref: '#/components/schemas/Project'
+
+    MilestoneResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Milestone'
+
+    MilestoneListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Milestone'
+
+    CompleteMilestoneRequest:
+      type: object
+      required: [evidenceUrl]
+      properties:
+        evidenceUrl:
+          type: string
+          format: uri
+          example: https://github.com/fundacion-semilla/inventario/pull/12
+
+    ReopenMilestoneRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+
+    Match:
+      type: object
+      required: [studentId, name, university, career, semester, skills, matchingScore]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        university:
+          type: string
+        career:
+          type: string
+        semester:
+          type: integer
+        skills:
+          type: array
+          items:
+            type: string
+        matchingScore:
+          type: number
+          format: float
+          example: 75
+
+    MatchMeta:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          required: [requiredTechnologies]
+          properties:
+            requiredTechnologies:
+              type: array
+              items:
+                type: string
+
+    MatchListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Match'
+        meta:
+          $ref: '#/components/schemas/MatchMeta'
+
+    EvaluationRequest:
+      type: object
+      required: [score, comment, role, repositoryUrl, experienceMonths]
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        comment:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        role:
+          type: string
+          minLength: 3
+          maxLength: 100
+          example: Desarrolladora Full Stack
+        repositoryUrl:
+          type: string
+          format: uri
+          example: https://github.com/fundacion-semilla/inventario
+        deploymentUrl:
+          type: [string, 'null']
+          format: uri
+        experienceMonths:
+          type: integer
+          minimum: 0
+          maximum: 120
+          example: 4
+
+    Evaluation:
+      type: object
+      required:
+        [id, projectId, studentId, score, comment, evaluatorType, role, repositoryUrl, experienceMonths, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        score:
+          type: integer
+        comment:
+          type: string
+        evaluatorType:
+          type: string
+        role:
+          type: string
+        repositoryUrl:
+          type: string
+          format: uri
+        deploymentUrl:
+          type: [string, 'null']
+          format: uri
+        experienceMonths:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    EvaluationResult:
+      type: object
+      required: [evaluation, certificate, idempotent]
+      properties:
+        evaluation:
+          $ref: '#/components/schemas/Evaluation'
+        certificate:
+          $ref: '#/components/schemas/Certificate'
+        idempotent:
+          type: boolean
+          example: false
+
+    EvaluationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/EvaluationResult'
+
+    Certificate:
+      type: object
+      required:
+        [id, projectId, projectTitle, studentId, studentName, studentUniversity, role, repositoryUrl, experienceMonths, qrCode, hash, signature, status, issuedAt, verificationUrl, hashValid, signatureValid]
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectTitle:
+          type: string
+        studentId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        studentUniversity:
+          type: string
+        role:
+          type: string
+        repositoryUrl:
+          type: string
+          format: uri
+        deploymentUrl:
+          type: [string, 'null']
+          format: uri
+        experienceMonths:
+          type: integer
+        evaluationScore:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+        qrCode:
+          type: string
+        hash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        signature:
+          type: string
+        status:
+          type: string
+          enum: [Vigente, Revocado]
+        issuedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+        revocationReason:
+          type: [string, 'null']
+        verificationUrl:
+          type: string
+          format: uri
+        hashValid:
+          type: boolean
+        signatureValid:
+          type: boolean
+
+    CertificateResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Certificate'
+
+    TalentListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certificate'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    RevokeCertificateRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+
+    VerifyOrganizationRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [Verificado, Rechazado]
+
+    VerifyOrganizationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [organizationId, nit, sector, organizationType, subscriptionLevel, verificationStatus]
+          properties:
+            organizationId:
+              type: string
+              format: uuid
+            nit:
+              type: string
+            sector:
+              type: string
+            organizationType:
+              type: string
+            subscriptionLevel:
+              type: string
+            verificationStatus:
+              type: string
+              enum: [Pendiente, Verificado, Rechazado]
+            verifiedAt:
+              type: [string, 'null']
+              format: date-time
+
+    Metrics:
+      type: object
+      required: [users, projects, applications, evaluations, certificates, auditEvents]
+      properties:
+        users:
+          type: object
+          properties:
+            total: { type: integer }
+            students: { type: integer }
+            organizations: { type: integer }
+            recruiters: { type: integer }
+            admins: { type: integer }
+        projects:
+          type: object
+          properties:
+            draft: { type: integer }
+            published: { type: integer }
+            inProgress: { type: integer }
+            finished: { type: integer }
+            cancelled: { type: integer }
+        applications:
+          type: integer
+        evaluations:
+          type: integer
+        certificates:
+          type: object
+          properties:
+            total: { type: integer }
+            valid: { type: integer }
+            revoked: { type: integer }
+        auditEvents:
+          type: integer
+
+    MetricsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Metrics'
+
+    AuditEntry:
+      type: object
+      required: [id, action, entity, metadata, createdAt]
+      properties:
+        id:
+          type: string
+        actorId:
+          type: [string, 'null']
+          format: uuid
+        action:
+          type: string
+          example: CERTIFICATE_ISSUED
+        entity:
+          type: string
+          example: certificate
+        entityId:
+          type: [string, 'null']
+        metadata:
+          type: object
+          additionalProperties: true
+        ip:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+
+    AuditListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Notification:
+      type: object
+      required: [id, userId, type, payload, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: APPLICATION_RECEIVED
+        payload:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [Pendiente, Enviado, Fallido]
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: [string, 'null']
+          format: date-time
+
+    NotificationListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    HealthResponse:
+      type: object
+      required: [status, service, version, uptimeSeconds, timestamp]
+      properties:
+        status:
+          type: string
+          const: ok
+        service:
+          type: string
+          example: del-aula-al-mercado-api
+        version:
+          type: string
+          example: 1.0.0
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    ReadyResponse:
+      type: object
+      required: [status, database, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        database:
+          type: string
+          enum: [up, down]
+        timestamp:
+          type: string
+          format: date-time

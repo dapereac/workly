@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly — Iniciar sesión</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/landing.css">
+<style>
+  .account-type-grid.tres { grid-template-columns: repeat(3, 1fr); }
+  .form-select { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; font-size: 14px; font-family: inherit; background: white; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .campos-rol { display: none; }
+  .campos-rol.active { display: block; }
+  .form-msg { font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-bottom: 16px; display: none; }
+  .form-msg.error { display: block; background: #fdecec; color: #a3241d; }
+  .form-msg.info { display: block; background: var(--primary-light); color: var(--primary); }
+  .demo-box { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .demo-box summary { font-size: 12.5px; font-weight: 700; color: var(--slate); cursor: pointer; }
+  .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .demo-grid button { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 12px; font-weight: 700; color: var(--slate); background: white; cursor: pointer; }
+  .demo-grid button:hover { border-color: var(--primary); color: var(--primary); }
+  @media (max-width: 480px) { .account-type-grid.tres, .form-row-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="auth-page">
+
+  <div style="width:100%; max-width:460px;">
+    <a href="index.html" class="back-home"><i class="fa-solid fa-arrow-left"></i> Volver a Workly</a>
+
+    <div class="auth-card" style="max-width:none;">
+      <div class="auth-logo"><div class="nav-logo-mark">W</div> Workly</div>
+
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" data-auth-tab="login" role="tab">Iniciar sesión</button>
+        <button class="auth-tab" data-auth-tab="registro" role="tab">Crear cuenta</button>
+      </div>
+
+      <div class="auth-panel active" data-auth-panel="login">
+        <div class="form-msg" id="msg-login"></div>
+        <form id="form-login" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="login-email">Correo</label>
+            <input class="form-input" type="email" id="login-email" placeholder="tucorreo@ejemplo.com" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Contraseña</label>
+            <input class="form-input" type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn-lg-primary btn-full">Iniciar sesión</button>
+        </form>
+        <p class="auth-footer-link">¿No tienes cuenta? <a href="#" data-switch-to="registro">Crear una</a></p>
+
+        <details class="demo-box">
+          <summary>¿Vas a probar la plataforma? Usa una cuenta demo</summary>
+          <div class="demo-grid">
+            <button type="button" data-demo="estudiante@udea.edu.co|Demo1234!"><i class="fa-solid fa-user-graduate"></i> Estudiante</button>
+            <button type="button" data-demo="org@del-aula.local|Demo1234!"><i class="fa-solid fa-building"></i> Organización</button>
+            <button type="button" data-demo="reclutador@techcolombia.co|Demo1234!"><i class="fa-solid fa-user-tie"></i> Reclutador</button>
+            <button type="button" data-demo="admin@del-aula.local|Admin1234!"><i class="fa-solid fa-shield-halved"></i> Administrador</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="auth-panel" data-auth-panel="registro">
+        <div class="form-msg" id="msg-registro"></div>
+        <form id="form-registro" novalidate>
+          <div class="form-group">
+            <label class="form-label">¿Qué tipo de cuenta necesitas?</label>
+            <div class="account-type-grid tres">
+              <button type="button" class="account-type-card selected" data-account-type="estudiante">
+                <i class="fa-solid fa-user-graduate"></i><span>Estudiante</span>
+              </button>
+              <button type="button" class="account-type-card" data-account-type="organizacion">
+                <i class="fa-solid fa-building"></i><span>Organización</span>
+              </button>
+              <button type="button" class="account-type-card" data-account-type="reclutador">
+                <i class="fa-solid fa-user-tie"></i><span>Reclutador</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-nombre" id="label-nombre">Nombre completo</label>
+            <input class="form-input" type="text" id="reg-nombre" placeholder="Juan Pérez" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-email">Correo</label>
+            <input class="form-input" type="email" id="reg-email" placeholder="tucorreo@ejemplo.com" required autocomplete="email">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="reg-password">Contraseña</label>
+              <input class="form-input" type="password" id="reg-password" placeholder="Mínimo 8 caracteres" minlength="8" required autocomplete="new-password">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-password-2">Confirmar</label>
+              <input class="form-input" type="password" id="reg-password-2" placeholder="••••••••" minlength="8" required autocomplete="new-password">
+            </div>
+          </div>
+          <div class="form-hint" id="password-match-hint" style="margin:-8px 0 12px;"></div>
+
+          <div class="campos-rol active" data-campos="estudiante">
+            <div class="form-group">
+              <label class="form-label" for="reg-universidad">Universidad</label>
+              <input class="form-input" type="text" id="reg-universidad" placeholder="Universidad de Antioquia">
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reg-carrera">Carrera</label>
+                <input class="form-input" type="text" id="reg-carrera" value="Ingeniería de Sistemas">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-semestre">Semestre</label>
+                <select class="form-select" id="reg-semestre"></select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-habilidades">Habilidades técnicas</label>
+              <input class="form-input" type="text" id="reg-habilidades" placeholder="React, Node.js, SQL">
+              <div class="form-hint">Sepáralas con comas. Con esto te recomendamos retos.</div>
+            </div>
+          </div>
+
+          <div class="campos-rol" data-campos="organizacion">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reg-nit">NIT</label>
+                <input class="form-input" type="text" id="reg-nit" placeholder="900123456-7">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-tipo">Tipo</label>
+                <select class="form-select" id="reg-tipo">
+                  <option>Microempresa</option>
+                  <option>Fundación</option>
+                  <option>PYME</option>
+                  <option>Otro</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-sector">Sector</label>
+              <input class="form-input" type="text" id="reg-sector" placeholder="Educación, comercio, salud...">
+              <div class="form-hint">El administrador verificará tu organización antes de que puedas publicar retos.</div>
+            </div>
+          </div>
+
+          <div class="campos-rol" data-campos="reclutador">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reg-empresa">Empresa</label>
+                <input class="form-input" type="text" id="reg-empresa" placeholder="Tech Colombia">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-cargo">Cargo</label>
+                <input class="form-input" type="text" id="reg-cargo" placeholder="Reclutador TI">
+              </div>
+            </div>
+            <div class="form-hint" style="margin:-6px 0 14px;">Tu cuenta debe ser verificada para ver el catálogo de talento.</div>
+          </div>
+
+          <button type="submit" class="btn-lg-primary btn-full">Crear cuenta</button>
+        </form>
+        <p class="auth-footer-link">¿Ya tienes cuenta? <a href="#" data-switch-to="login">Iniciar sesión</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const sesionActual = obtenerSesion();
+    if (sesionActual) window.location.href = panelDe(sesionActual.user.role);
+
+    let tipoCuenta = 'estudiante';
+
+    function cambiarPestana(tab) {
+      document.querySelectorAll('.auth-tab').forEach((t) => t.classList.toggle('active', t.dataset.authTab === tab));
+      document.querySelectorAll('.auth-panel').forEach((p) => p.classList.toggle('active', p.dataset.authPanel === tab));
+    }
+
+    function mostrarMensaje(id, texto, tipo = 'error') {
+      const caja = document.getElementById(id);
+      caja.className = 'form-msg ' + tipo;
+      caja.textContent = texto;
+    }
+
+    document.querySelectorAll('.auth-tab').forEach((btn) => btn.addEventListener('click', () => cambiarPestana(btn.dataset.authTab)));
+    document.querySelectorAll('[data-switch-to]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        cambiarPestana(link.dataset.switchTo);
+      });
+    });
+
+    const hash = window.location.hash.replace('#', '');
+    if (hash.startsWith('registro')) {
+      cambiarPestana('registro');
+      const tipoHash = hash.split('-')[1];
+      if (tipoHash) setTimeout(() => document.querySelector('[data-account-type="' + tipoHash + '"]')?.click());
+    }
+    if (parametro('expirada')) mostrarMensaje('msg-login', 'Tu sesión expiró. Vuelve a iniciar sesión.', 'info');
+
+    const selectSemestre = document.getElementById('reg-semestre');
+    for (let i = 1; i <= 12; i++) {
+      selectSemestre.innerHTML += '<option value="' + i + '"' + (i === 6 ? ' selected' : '') + '>' + i + '.º semestre</option>';
+    }
+
+    const etiquetasNombre = { estudiante: 'Nombre completo', organizacion: 'Nombre de la organización', reclutador: 'Nombre completo' };
+
+    document.querySelectorAll('.account-type-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.account-type-card').forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+        tipoCuenta = card.dataset.accountType;
+        document.getElementById('label-nombre').textContent = etiquetasNombre[tipoCuenta];
+        document.querySelectorAll('.campos-rol').forEach((c) => c.classList.toggle('active', c.dataset.campos === tipoCuenta));
+      });
+    });
+
+    const pass1 = document.getElementById('reg-password');
+    const pass2 = document.getElementById('reg-password-2');
+    const hint = document.getElementById('password-match-hint');
+    function revisarContrasenas() {
+      const coinciden = !pass2.value || pass1.value === pass2.value;
+      hint.textContent = coinciden ? '' : 'Las contraseñas no coinciden';
+      hint.classList.toggle('error', !coinciden);
+      return coinciden;
+    }
+    pass1.addEventListener('input', revisarContrasenas);
+    pass2.addEventListener('input', revisarContrasenas);
+
+    document.querySelectorAll('[data-demo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [correo, clave] = btn.dataset.demo.split('|');
+        document.getElementById('login-email').value = correo;
+        document.getElementById('login-password').value = clave;
+      });
+    });
+
+    function entrar(datos) {
+      guardarSesion(datos);
+      window.location.href = panelDe(datos.user.role);
+    }
+
+    document.getElementById('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      if (!email || !password) return mostrarMensaje('msg-login', 'Escribe tu correo y tu contraseña.');
+
+      try {
+        await conBoton(e.submitter || e.target.querySelector('button[type=submit]'), async () => {
+          const respuesta = await api('/auth/login', { method: 'POST', body: { email, password }, sinSesion: true });
+          entrar(respuesta.data);
+        });
+      } catch (error) {
+        mostrarMensaje('msg-login', error.message);
+      }
+    });
+
+    document.getElementById('form-registro').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!revisarContrasenas()) return;
+      if (pass1.value.length < 8) return mostrarMensaje('msg-registro', 'La contraseña debe tener al menos 8 caracteres.');
+
+      const datos = {
+        name: document.getElementById('reg-nombre').value.trim(),
+        email: document.getElementById('reg-email').value.trim(),
+        password: pass1.value
+      };
+      let ruta = '/auth/register/student';
+
+      if (tipoCuenta === 'estudiante') {
+        datos.university = document.getElementById('reg-universidad').value.trim();
+        datos.career = document.getElementById('reg-carrera').value.trim();
+        datos.semester = Number(selectSemestre.value);
+        datos.skills = document.getElementById('reg-habilidades').value.split(',').map((h) => h.trim()).filter(Boolean);
+        if (!datos.skills.length) return mostrarMensaje('msg-registro', 'Agrega al menos una habilidad técnica.');
+      } else if (tipoCuenta === 'organizacion') {
+        ruta = '/auth/register/organization';
+        datos.nit = document.getElementById('reg-nit').value.trim();
+        datos.sector = document.getElementById('reg-sector').value.trim();
+        datos.organizationType = document.getElementById('reg-tipo').value;
+      } else {
+        ruta = '/auth/register/recruiter';
+        datos.company = document.getElementById('reg-empresa').value.trim();
+        datos.position = document.getElementById('reg-cargo').value.trim();
+      }
+
+      try {
+        await conBoton(e.target.querySelector('button[type=submit]'), async () => {
+          const respuesta = await api(ruta, { method: 'POST', body: datos, sinSesion: true });
+          entrar(respuesta.data);
+        });
+      } catch (error) {
+        mostrarMensaje('msg-registro', error.message);
+      }
+    });
+  </script>
+</body>
+</html>

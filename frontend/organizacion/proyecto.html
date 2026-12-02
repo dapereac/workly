@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Detalle del reto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="retos" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content" id="contenido">
+        <div class="loading" style="width:100%;">Cargando...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let proyecto;
+    let hitos = [];
+    let estrategia = 'habilidades';
+
+    function htmlHitoOrg(h, i) {
+      const clase = h.status === 'Completado' ? ' done' : h.status === 'En Revisión' ? ' review' : '';
+      let acciones = '';
+      if (proyecto.status === 'En Proceso') {
+        if (h.status === 'Completado') acciones = '<button class="btn-sm btn-light" data-reabrir="' + h.id + '"><i class="fa-solid fa-rotate-left"></i> Pedir cambios</button>';
+        if (h.status === 'En Revisión' && h.evidenceUrl) acciones = '<button class="btn-sm btn-success" data-aprobar="' + h.id + '"><i class="fa-solid fa-check"></i> Aprobar</button>';
+      }
+      return '<div class="milestone' + clase + '">' +
+        '<div class="milestone-top"><div style="display:flex;gap:12px;">' +
+          '<div class="milestone-num">' + (h.status === 'Completado' ? '<i class="fa-solid fa-check"></i>' : i + 1) + '</div>' +
+          '<div><div class="milestone-title">' + esc(h.description) + '</div><div class="milestone-sub">Fecha límite: ' + fecha(h.dueDate) +
+          (h.completedAt ? ' · entregado el ' + fecha(h.completedAt) : '') + '</div></div>' +
+        '</div><div class="actions-row">' + badge(h.status) + acciones + '</div></div>' +
+        (h.evidenceUrl ? '<div style="margin-top:8px;"><a class="evidence-link" href="' + esc(h.evidenceUrl) + '" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> ' + esc(h.evidenceUrl) + '</a></div>' : '') +
+        (h.reviewComment ? '<div class="review-note"><i class="fa-solid fa-comment-dots"></i> ' + esc(h.reviewComment) + '</div>' : '') +
+      '</div>';
+    }
+
+    function htmlDetalle() {
+      return '<div class="card" style="margin-bottom:20px;">' +
+        '<div class="posting-tags" style="margin-bottom:14px;"><span class="tag gray">' + esc(proyecto.category) + '</span>' +
+        '<span class="tag gray">' + esc(proyecto.modality) + '</span><span class="tag ' + colorDificultad(proyecto.difficulty) + '">' + esc(proyecto.difficulty) + '</span>' +
+        '<span class="tag blue">' + dinero(proyecto.payment) + '</span></div>' +
+        '<p class="detail-text">' + esc(proyecto.description) + '</p>' +
+        '<div class="posting-tags" style="margin-top:14px;">' + proyecto.technologies.map((t) => '<span class="tag gray">' + esc(t) + '</span>').join('') + '</div>' +
+        '<div class="kv" style="margin-top:16px;"><div><div class="field-label">Inicio</div><div class="field-value">' + fecha(proyecto.startDate) + '</div></div>' +
+        '<div><div class="field-label">Fin</div><div class="field-value">' + fecha(proyecto.endDate) + '</div></div></div>' +
+      '</div>';
+    }
+
+    async function htmlPublicado() {
+      const [postulaciones, sugeridos] = await Promise.all([
+        api('/projects/' + proyecto.id + '/applications?limit=100'),
+        api('/projects/' + proyecto.id + '/matches?limit=6&strategy=' + estrategia)
+      ]);
+      const pendientes = postulaciones.data.filter((p) => p.status === 'Pendiente');
+      return '<div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Postulaciones pendientes (' + pendientes.length + ')</h3>' +
+          '<a href="postulaciones.html?reto=' + proyecto.id + '">Ver todas</a></div>' +
+          (pendientes.length ? pendientes.map((p) =>
+            '<div class="field-row"><div style="display:flex;gap:10px;align-items:center;"><div class="avatar">' + esc(iniciales(p.studentName)) + '</div>' +
+            '<div><div class="field-value">' + esc(p.studentName) + '</div><div class="milestone-sub">' + esc(p.studentUniversity) + '</div></div></div>' +
+            '<div class="actions-row">' + htmlMatch(Math.round(p.matchingScore)) + '<a class="btn-sm btn-blue" href="postulaciones.html?reto=' + proyecto.id + '">Revisar</a></div></div>').join('')
+            : '<p class="bio" style="margin:0;">Aún no hay postulaciones pendientes.</p>') +
+        '</div>' +
+        '<div class="card"><div class="card-header"><h3>Talento sugerido</h3>' +
+          '<select class="form-select" id="estrategia" style="width:auto;padding:6px 10px;font-size:12.5px;" aria-label="Forma de ordenar">' +
+            '<option value="habilidades"' + (estrategia === 'habilidades' ? ' selected' : '') + '>Por habilidades</option>' +
+            '<option value="disponibilidad"' + (estrategia === 'disponibilidad' ? ' selected' : '') + '>Habilidades + disponibilidad</option>' +
+          '</select></div>' +
+          '<p class="form-hint" style="margin-top:-6px;">Estudiantes de la plataforma ordenados por coincidencia con las tecnologías del reto.</p>' +
+          sugeridos.data.map((s) =>
+            '<div class="field-row"><div><div class="field-value">' + esc(s.name) + '</div>' +
+            '<div class="milestone-sub">' + esc(s.career) + ' · ' + s.semester + '.º sem · ' + s.availabilityHours + ' h/sem</div>' +
+            '<div class="posting-tags" style="margin-top:6px;">' + chipsTecnologias(s.skills.slice(0, 5), proyecto.technologies) + '</div></div>' +
+            htmlMatch(Math.round(s.matchingScore)) + '</div>').join('') +
+        '</div>';
+    }
+
+    async function htmlFinal() {
+      const r = await api('/projects/' + proyecto.id + '/evaluation');
+      let certificado = null;
+      try {
+        certificado = (await api('/projects/' + proyecto.id + '/certificate')).data;
+      } catch {}
+      const ev = r.data.evaluation;
+      return '<div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Tu evaluación</h3>' + (ev ? estrellas(ev.score) : '') + '</div>' +
+          (ev ? '<p class="detail-text">"' + esc(ev.comment) + '"</p><div class="milestone-sub">Rol: ' + esc(ev.role) + ' · ' + ev.experienceMonths + ' meses</div>' : '') +
+          (certificado ? '<div class="actions-row" style="margin-top:12px;"><a class="btn-sm btn-blue" href="' + urlCertificado(certificado.qrCode) + '"><i class="fa-solid fa-award"></i> Ver certificado emitido</a></div>' : '') +
+        '</div>' +
+        '<div class="card"><div class="card-header"><h3>Calificación del estudiante a tu organización</h3>' + (r.data.rating ? estrellas(r.data.rating.score) : '') + '</div>' +
+          (r.data.rating ? '<p class="detail-text">"' + esc(r.data.rating.comment) + '"</p>' : '<p class="bio" style="margin:0;">El estudiante todavía no ha calificado la experiencia.</p>') +
+        '</div>';
+    }
+
+    function htmlEvaluacion() {
+      const repo = (hitos.find((h) => h.evidenceUrl) || {}).evidenceUrl || '';
+      const repoBase = repo.split('/').slice(0, 5).join('/');
+      const meses = Math.max(1, Math.round(tiempoExperiencia(proyecto.startedAt).total / 30));
+      return '<div class="card" style="margin-bottom:20px;border-color:var(--color-green);">' +
+        '<div class="card-header"><h3><i class="fa-solid fa-flag-checkered" style="color:var(--color-green);"></i> Todos los hitos están completos: evalúa al estudiante</h3></div>' +
+        '<p class="bio">Al guardar la evaluación el proyecto se finaliza y se emite el certificado digital del estudiante con firma y QR.</p>' +
+        '<form id="form-evaluar">' +
+          '<div class="form-group"><label class="form-label">Calificación del desempeño</label>' + entradaEstrellas('estrellas') + '</div>' +
+          '<div class="form-group"><label class="form-label" for="ev-comentario">Comentario (aparecerá como testimonio en el certificado)</label>' +
+          '<textarea class="form-textarea" id="ev-comentario" placeholder="¿Cómo fue el trabajo del estudiante? Mínimo 10 caracteres"></textarea></div>' +
+          '<div class="form-row"><div class="form-group"><label class="form-label" for="ev-rol">Rol desempeñado</label>' +
+          '<input class="form-input" id="ev-rol" placeholder="Desarrollador Frontend (React.js)"></div>' +
+          '<div class="form-group"><label class="form-label" for="ev-meses">Meses de experiencia</label>' +
+          '<input class="form-input" type="number" min="1" max="60" id="ev-meses" value="' + meses + '"></div></div>' +
+          '<div class="form-group"><label class="form-label" for="ev-repo">Repositorio en GitHub</label>' +
+          '<input class="form-input" type="url" id="ev-repo" value="' + esc(repoBase) + '" placeholder="https://github.com/usuario/repo"></div>' +
+          '<div class="form-group"><label class="form-label" for="ev-demo">Enlace de la demostración (opcional)</label>' +
+          '<input class="form-input" type="url" id="ev-demo" placeholder="https://mi-proyecto.vercel.app"></div>' +
+          '<button type="submit" class="btn-primary"><i class="fa-solid fa-award"></i> Guardar evaluación y emitir certificado</button>' +
+        '</form></div>';
+    }
+
+    async function dibujar() {
+      if (['En Proceso', 'Finalizado'].includes(proyecto.status)) hitos = (await api('/projects/' + proyecto.id + '/milestones')).data;
+      else hitos = proyecto.milestones;
+
+      const completados = hitos.filter((h) => h.status === 'Completado').length;
+      const pct = hitos.length ? Math.round((completados / hitos.length) * 100) : 0;
+
+      let acciones = '';
+      if (proyecto.status === 'Borrador') {
+        acciones = '<a class="btn-sm btn-light" href="publicar.html?id=' + proyecto.id + '"><i class="fa-solid fa-pen"></i> Editar</a>' +
+          '<button class="btn-sm btn-blue" id="btn-publicar"><i class="fa-solid fa-rocket"></i> Publicar</button>';
+      }
+      if (['Borrador', 'Publicado', 'En Proceso'].includes(proyecto.status)) acciones += '<button class="btn-sm btn-danger" id="btn-cancelar">Cancelar reto</button>';
+
+      let principal = '';
+      let lateral = '';
+      if (proyecto.status === 'Publicado') principal = await htmlPublicado();
+      if (proyecto.status === 'En Proceso' && completados === hitos.length) principal = htmlEvaluacion();
+      if (proyecto.status === 'Finalizado') principal = await htmlFinal();
+
+      if (proyecto.assignedStudentName) {
+        lateral += '<div class="card"><div class="card-header"><h3>Estudiante asignado</h3></div>' +
+          '<div style="display:flex;gap:12px;align-items:center;"><div class="avatar" style="width:44px;height:44px;">' + esc(iniciales(proyecto.assignedStudentName)) + '</div>' +
+          '<div class="field-value">' + esc(proyecto.assignedStudentName) + '</div></div>' +
+          '<div style="margin-top:14px;">' + htmlCronometro(proyecto.startedAt) + '</div>' +
+          '<p class="form-hint">Tiempo de experiencia acumulada desde que inició el proyecto.</p></div>';
+      }
+      lateral += '<div class="card"><div class="card-header"><h3>Resumen</h3></div>' +
+        '<div class="field-row"><div class="field-label">Estado</div>' + badge(proyecto.status) + '</div>' +
+        '<div class="field-row"><div class="field-label">Postulaciones</div><div class="field-value">' + proyecto.applicationsCount + '</div></div>' +
+        '<div class="field-row"><div class="field-label">Creado</div><div class="field-value">' + fecha(proyecto.createdAt) + '</div></div></div>';
+
+      document.getElementById('contenido').innerHTML =
+        '<div class="content-main">' +
+          '<a href="retos.html" class="stat-link"><i class="fa-solid fa-arrow-left"></i> Mis retos</a>' +
+          '<div class="page-header" style="margin-top:12px;"><div><h1>' + esc(proyecto.title) + '</h1><p>' + badge(proyecto.status) + '</p></div>' +
+          '<div class="actions-row">' + acciones + '</div></div>' +
+          (proyecto.status === 'Borrador' && !proyecto.organizationVerified ? '<div class="alert warning"><i class="fa-solid fa-hourglass-half"></i><div>Podrás publicar este reto cuando el administrador verifique tu organización.</div></div>' : '') +
+          principal +
+          (['En Proceso', 'Finalizado'].includes(proyecto.status)
+            ? '<div class="card" style="margin:20px 0;"><div class="progress-row-top"><span>Avance del estudiante</span><span>' + pct + '% · ' + completados + ' de ' + hitos.length + ' hitos</span></div>' +
+              '<div class="progress-bar-track" style="height:12px;"><div class="progress-bar-fill" style="width:' + pct + '%;"></div></div></div>'
+            : '') +
+          '<h2 class="section-title" style="margin-top:20px;">Hitos</h2>' +
+          hitos.map(htmlHitoOrg).join('') +
+          '<h2 class="section-title" style="margin-top:20px;">Detalle del reto</h2>' + htmlDetalle() +
+        '</div>' +
+        '<div class="content-side">' + lateral + '</div>';
+    }
+
+    async function recargar() {
+      proyecto = (await api('/projects/' + proyecto.id)).data;
+      await dibujar();
+    }
+
+    document.getElementById('contenido').addEventListener('change', async (e) => {
+      if (e.target.id === 'estrategia') {
+        estrategia = e.target.value;
+        await dibujar();
+      }
+    });
+
+    document.getElementById('contenido').addEventListener('click', async (e) => {
+      const reabrir = e.target.closest('[data-reabrir]');
+      if (reabrir) {
+        const modal = abrirModal('Pedir cambios en el hito', '<form id="form-reabrir"><label class="form-label" for="motivo">¿Qué debe corregir el estudiante?</label>' +
+          '<textarea class="form-textarea" id="motivo" placeholder="Explica qué falta o qué hay que mejorar (mínimo 10 caracteres)"></textarea>' +
+          '<div class="actions-row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="btn-sm btn-light" data-cerrar-modal>Cancelar</button>' +
+          '<button type="submit" class="btn-sm btn-blue">Enviar comentario</button></div></form>');
+        modal.querySelector('form').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const reason = document.getElementById('motivo').value.trim();
+          if (reason.length < 10) return toast('El comentario debe tener al menos 10 caracteres', 'error');
+          try {
+            await api('/milestones/' + reabrir.dataset.reabrir + '/reopen', { method: 'PATCH', body: { reason } });
+            cerrarModal();
+            toast('Hito enviado a revisión. El estudiante fue notificado.');
+            await recargar();
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        });
+      }
+
+      const aprobar = e.target.closest('[data-aprobar]');
+      if (aprobar) {
+        try {
+          await conBoton(aprobar, () => api('/milestones/' + aprobar.dataset.aprobar + '/approve', { method: 'PATCH' }));
+          toast('Hito aprobado');
+          await recargar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      }
+
+      if (e.target.closest('#btn-publicar')) {
+        try {
+          await api('/projects/' + proyecto.id + '/publish', { method: 'PATCH' });
+          toast('¡Reto publicado!');
+          await recargar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      }
+
+      if (e.target.closest('#btn-cancelar')) {
+        const modal = abrirModal('¿Cancelar este reto?', '<p class="bio">El reto quedará cancelado. Esta acción no se puede deshacer.</p>' +
+          '<div class="actions-row" style="justify-content:flex-end;"><button class="btn-sm btn-light" data-cerrar-modal>No, volver</button>' +
+          '<button class="btn-sm btn-danger" id="confirmar">Sí, cancelar</button></div>');
+        modal.querySelector('#confirmar').addEventListener('click', async () => {
+          try {
+            await api('/projects/' + proyecto.id + '/cancel', { method: 'PATCH' });
+            cerrarModal();
+            toast('Reto cancelado');
+            await recargar();
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        });
+      }
+    });
+
+    document.getElementById('contenido').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'form-evaluar') return;
+      e.preventDefault();
+      const valor = (id) => document.getElementById(id).value.trim();
+      const datos = {
+        score: Number(document.getElementById('estrellas').dataset.valor),
+        comment: valor('ev-comentario'),
+        role: valor('ev-rol'),
+        experienceMonths: Number(valor('ev-meses')),
+        repositoryUrl: valor('ev-repo'),
+        deploymentUrl: valor('ev-demo') || null
+      };
+      if (!datos.score) return toast('Elige una calificación de 1 a 5 estrellas', 'error');
+      if (datos.comment.length < 10) return toast('El comentario debe tener al menos 10 caracteres', 'error');
+      if (datos.role.length < 3) return toast('Escribe el rol que desempeñó el estudiante', 'error');
+      try {
+        await conBoton(e.target.querySelector('button[type=submit]'), () =>
+          api('/projects/' + proyecto.id + '/evaluation', { method: 'POST', body: datos }));
+        toast('¡Evaluación guardada y certificado emitido!');
+        await recargar();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+
+    iniciarPanel('Organizacion').then(async () => {
+      const id = parametro('id');
+      if (!id) return (window.location.href = 'retos.html');
+      proyecto = { id };
+      await recargar();
+      document.title = 'Workly – ' + proyecto.title;
+      if (['En Proceso', 'Finalizado'].includes(proyecto.status)) document.body.dataset.page = 'proyectos';
+    }).catch((error) => {
+      document.getElementById('contenido').innerHTML = vacio('fa-triangle-exclamation', error.message, '<a href="retos.html" class="btn-sm btn-light">Volver</a>');
+    });
+  </script>
+</body>
+</html>

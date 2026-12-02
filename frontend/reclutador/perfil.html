@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mi perfil</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="perfil" data-user-type="reclutador">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="max-width:640px;">
+          <div class="page-header"><div><h1>Mi perfil</h1><p>Datos de tu cuenta de reclutador.</p></div></div>
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header"><h3>Verificación de la cuenta</h3><span id="estado"></span></div>
+            <p class="bio" style="margin:0;" id="estado-texto"></p>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Datos</h3></div>
+            <form id="form-perfil">
+              <div class="form-group"><label class="form-label" for="nombre">Nombre</label><input class="form-input" id="nombre"></div>
+              <div class="form-group"><label class="form-label" for="correo">Correo</label><input class="form-input" id="correo" disabled></div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label" for="empresa">Empresa</label><input class="form-input" id="empresa"></div>
+                <div class="form-group"><label class="form-label" for="cargo">Cargo</label><input class="form-input" id="cargo"></div>
+              </div>
+              <button class="btn-primary" type="submit">Guardar cambios</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script>
+    function llenar(usuario) {
+      const p = usuario.profile;
+      document.getElementById('nombre').value = usuario.name;
+      document.getElementById('correo').value = usuario.email;
+      document.getElementById('empresa').value = p.company;
+      document.getElementById('cargo').value = p.position;
+      document.getElementById('estado').innerHTML = badge(p.verificationStatus);
+      document.getElementById('estado-texto').textContent = p.verificationStatus === 'Verificado'
+        ? 'Tu cuenta fue verificada el ' + fecha(p.verifiedAt) + '. Ya puedes ver el catálogo de talento. Recuerda usar los datos solo para procesos de selección.'
+        : 'El administrador está revisando tu cuenta. Cuando la verifique podrás ver el catálogo de talento.';
+    }
+
+    document.getElementById('form-perfil').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await conBoton(e.target.querySelector('button'), async () => {
+          const r = await api('/me/profile', { method: 'PATCH', body: {
+            name: document.getElementById('nombre').value.trim(),
+            company: document.getElementById('empresa').value.trim(),
+            position: document.getElementById('cargo').value.trim()
+          } });
+          actualizarUsuario(r.data);
+          llenar(r.data);
+        });
+        toast('Datos actualizados');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+
+    iniciarPanel('Reclutador').then(llenar).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Seguimiento del proyecto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="proyectos" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content" id="contenido">
+        <div class="loading" style="width:100%;">Cargando proyecto...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let proyecto;
+    let hitos;
+
+    function htmlHito(h, i) {
+      const clase = h.status === 'Completado' ? ' done' : h.status === 'En Revisión' ? ' review' : '';
+      const dias = diasHasta(h.dueDate);
+      let vence = 'Fecha límite: ' + fecha(h.dueDate);
+      if (h.status !== 'Completado') vence += dias < 0 ? ' · venció hace ' + Math.abs(dias) + ' días' : ' · faltan ' + dias + ' días';
+
+      let extra = '';
+      if (h.evidenceUrl) extra += '<div style="margin-top:8px;"><a class="evidence-link" href="' + esc(h.evidenceUrl) + '" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> ' + esc(h.evidenceUrl) + '</a></div>';
+      if (h.status === 'Completado' && h.completedAt) extra += '<div class="milestone-sub">Entregado el ' + fecha(h.completedAt) + '</div>';
+      if (h.reviewComment) extra += '<div class="review-note"><i class="fa-solid fa-comment-dots"></i> ' + esc(h.reviewComment) + '</div>';
+      if (h.status !== 'Completado' && proyecto.status === 'En Proceso') {
+        extra += '<form class="milestone-form" data-hito="' + h.id + '">' +
+          '<input class="form-input" type="url" placeholder="https://github.com/usuario/repo/pull/1" value="' + esc(h.evidenceUrl || '') + '" aria-label="Enlace de GitHub del hito" required>' +
+          '<button class="btn-sm btn-success" type="submit"><i class="fa-solid fa-check"></i> ' + (h.status === 'En Revisión' ? 'Volver a enviar' : 'Marcar completado') + '</button>' +
+        '</form>';
+      }
+
+      return '<div class="milestone' + clase + '">' +
+        '<div class="milestone-top"><div style="display:flex;gap:12px;">' +
+          '<div class="milestone-num">' + (h.status === 'Completado' ? '<i class="fa-solid fa-check"></i>' : i + 1) + '</div>' +
+          '<div><div class="milestone-title">' + esc(h.description) + '</div><div class="milestone-sub">' + vence + '</div></div>' +
+        '</div>' + badge(h.status) + '</div>' + extra +
+      '</div>';
+    }
+
+    async function dibujarFinal() {
+      if (proyecto.status !== 'Finalizado') return '';
+      const r = await api('/projects/' + proyecto.id + '/evaluation');
+      const evaluacion = r.data.evaluation;
+      let certificado = null;
+      try {
+        certificado = (await api('/projects/' + proyecto.id + '/certificate')).data;
+      } catch {}
+
+      let html = '<div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Evaluación de la organización</h3>' +
+        (evaluacion ? estrellas(evaluacion.score) : '') + '</div>' +
+        (evaluacion ? '<p class="detail-text">"' + esc(evaluacion.comment) + '"</p><div class="posting-time">Rol certificado: ' + esc(evaluacion.role) + ' · ' + evaluacion.experienceMonths + ' meses</div>' : '') +
+        (certificado ? '<div class="actions-row" style="margin-top:10px;"><a class="btn-sm btn-blue" href="' + urlCertificado(certificado.qrCode) + '"><i class="fa-solid fa-award"></i> Ver mi certificado</a>' +
+          '<a class="btn-sm btn-light" target="_blank" href="' + urlPdf(certificado.qrCode) + '"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</a></div>' : '') +
+      '</div>';
+
+      if (r.data.rating) {
+        html += '<div class="card"><div class="card-header"><h3>Tu calificación de la experiencia</h3>' + estrellas(r.data.rating.score) + '</div>' +
+          '<p class="detail-text">"' + esc(r.data.rating.comment) + '"</p></div>';
+      } else {
+        html += '<div class="card"><div class="card-header"><h3>¿Cómo fue tu experiencia con ' + esc(proyecto.organizationName) + '?</h3></div>' +
+          '<form id="form-calificar">' + entradaEstrellas('estrellas') +
+          '<textarea class="form-textarea" id="comentario" style="margin-top:12px;" placeholder="Cuéntanos cómo fue el acompañamiento, la comunicación y lo que aprendiste (mínimo 10 caracteres)"></textarea>' +
+          '<button class="btn-primary" type="submit" style="margin-top:12px;">Enviar calificación</button></form></div>';
+      }
+      return html;
+    }
+
+    async function dibujar() {
+      const completados = hitos.filter((h) => h.status === 'Completado').length;
+      const pct = Math.round((completados / hitos.length) * 100);
+      const final = await dibujarFinal();
+
+      document.getElementById('contenido').innerHTML =
+        '<div class="content-main">' +
+          '<a href="proyectos.html" class="stat-link"><i class="fa-solid fa-arrow-left"></i> Mis proyectos</a>' +
+          '<div class="page-header" style="margin-top:12px;"><div><h1>' + esc(proyecto.title) + '</h1>' +
+          '<p>' + esc(proyecto.organizationName) + ' · ' + esc(proyecto.category) + '</p></div>' + badge(proyecto.status) + '</div>' +
+          '<div class="card" style="margin-bottom:20px;">' +
+            '<div class="progress-row-top"><span>Progreso general</span><span>' + pct + '% · ' + completados + ' de ' + hitos.length + ' hitos</span></div>' +
+            '<div class="progress-bar-track" style="height:12px;"><div class="progress-bar-fill" style="width:' + pct + '%;"></div></div>' +
+            (proyecto.status === 'En Proceso' && completados === hitos.length ? '<div class="alert success" style="margin:12px 0 0;"><i class="fa-solid fa-flag-checkered"></i><div><strong>¡Completaste todos los hitos!</strong>La organización registrará tu evaluación y se emitirá tu certificado.</div></div>' : '') +
+          '</div>' +
+          final +
+          '<h2 class="section-title" style="margin-top:20px;">Hitos</h2>' +
+          hitos.map(htmlHito).join('') +
+        '</div>' +
+        '<div class="content-side">' +
+          '<div class="card"><div class="card-header"><h3>Experiencia acumulada</h3></div>' + htmlCronometro(proyecto.startedAt) +
+          '<p class="bio" style="margin:12px 0 0;">Desde el ' + fecha(proyecto.startedAt) + '. Este tiempo respalda tu certificado.</p></div>' +
+          '<div class="card"><div class="card-header"><h3>Cómo entregar un hito</h3></div>' +
+            '<div class="checklist">' +
+              '<div class="checklist-item done"><i class="fa-brands fa-github"></i> Sube tu código a GitHub</div>' +
+              '<div class="checklist-item done"><i class="fa-solid fa-link"></i> Copia el enlace del repo, rama o pull request</div>' +
+              '<div class="checklist-item done"><i class="fa-solid fa-check"></i> Pégalo en el hito y márcalo completado</div>' +
+              '<div class="checklist-item done"><i class="fa-solid fa-bell"></i> La organización recibe un aviso para revisarlo</div>' +
+            '</div></div>' +
+          '<div class="card"><div class="card-header"><h3>Tecnologías</h3></div><div class="posting-tags">' +
+            proyecto.technologies.map((t) => '<span class="tag gray">' + esc(t) + '</span>').join('') + '</div></div>' +
+        '</div>';
+    }
+
+    document.getElementById('contenido').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      if (form.dataset.hito) {
+        const url = form.querySelector('input').value.trim();
+        try {
+          await conBoton(form.querySelector('button'), async () => {
+            const r = await api('/milestones/' + form.dataset.hito + '/complete', { method: 'PATCH', body: { evidenceUrl: url } });
+            hitos = hitos.map((h) => (h.id === r.data.id ? r.data : h));
+            if (r.data.status === 'Completado') toast('¡Hito completado! La organización fue notificada.');
+            else toast('El hito quedó en revisión: ' + r.data.reviewComment, 'error');
+          });
+          await dibujar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      }
+      if (form.id === 'form-calificar') {
+        const score = Number(document.getElementById('estrellas').dataset.valor);
+        const comment = document.getElementById('comentario').value.trim();
+        if (!score) return toast('Elige de 1 a 5 estrellas', 'error');
+        try {
+          await api('/projects/' + proyecto.id + '/rating', { method: 'POST', body: { score, comment } });
+          toast('¡Gracias por calificar la experiencia!');
+          await dibujar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      }
+    });
+
+    iniciarPanel('Estudiante').then(async () => {
+      const id = parametro('id');
+      if (!id) return (window.location.href = 'proyectos.html');
+      proyecto = (await api('/projects/' + id)).data;
+      hitos = (await api('/projects/' + id + '/milestones')).data;
+      document.title = 'Workly – ' + proyecto.title;
+      await dibujar();
+    }).catch((error) => {
+      document.getElementById('contenido').innerHTML = vacio('fa-triangle-exclamation', error.message, '<a href="proyectos.html" class="btn-sm btn-light">Volver</a>');
+    });
+  </script>
+</body>
+</html>

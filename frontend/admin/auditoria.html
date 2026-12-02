@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Auditoría</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="auditoria" data-user-type="admin">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div><h1>Registro de auditoría</h1><p>Trazabilidad de las acciones importantes de la plataforma.</p></div>
+            <select class="form-select" id="accion" style="width:auto;min-width:220px;" aria-label="Filtrar por acción">
+              <option value="">Todas las acciones</option>
+            </select>
+          </div>
+          <div class="card table-wrap"><table class="data-table" id="tabla"></table></div>
+          <div class="pagination" id="paginas"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script>
+    const ACCIONES = {
+      USER_REGISTERED: 'Registro de usuario', LOGIN_SUCCEEDED: 'Inicio de sesión', LOGIN_FAILED: 'Inicio de sesión fallido',
+      ACCOUNT_LOCKED: 'Cuenta bloqueada', TOKEN_REFRESHED: 'Sesión renovada', LOGOUT: 'Cierre de sesión', PROJECT_CREATED: 'Reto creado', PROJECT_UPDATED: 'Reto editado',
+      PROJECT_PUBLISHED: 'Reto publicado', PROJECT_CANCELLED: 'Reto cancelado', APPLICATION_CREATED: 'Postulación enviada',
+      APPLICATION_ACCEPTED: 'Postulación aceptada', APPLICATION_REJECTED: 'Postulación rechazada', APPLICATION_WITHDRAWN: 'Postulación retirada',
+      MILESTONE_COMPLETED: 'Hito completado', MILESTONE_REOPENED: 'Hito reabierto', MILESTONE_APPROVED: 'Hito aprobado',
+      EVALUATION_REGISTERED: 'Evaluación registrada', CERTIFICATE_ISSUED: 'Certificado emitido', CERTIFICATE_VERIFIED: 'Certificado consultado', CERTIFICATE_REVOKED: 'Certificado revocado',
+      ORGANIZATION_VERIFIED: 'Organización revisada', RECRUITER_VERIFIED: 'Reclutador revisado', EXPERIENCE_RATED: 'Experiencia calificada',
+      PROFILE_UPDATED: 'Perfil actualizado', PLAN_CHANGED: 'Cambio de plan'
+    };
+    let pagina = 1;
+
+    async function cargar() {
+      const filtros = new URLSearchParams({ page: pagina, limit: 20 });
+      const accion = document.getElementById('accion').value;
+      if (accion) filtros.set('action', accion);
+      const r = await api('/admin/audit?' + filtros);
+      document.getElementById('tabla').innerHTML = r.data.length ? '<thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Entidad</th><th>Detalle</th><th>IP</th></tr></thead><tbody>' +
+        r.data.map((a) =>
+          '<tr data-searchable="' + esc((a.actorName || '') + ' ' + a.action + ' ' + a.entity) + '"><td style="white-space:nowrap;">' + new Date(a.createdAt).toLocaleString('es-CO') + '</td>' +
+          '<td>' + esc(a.actorName || 'Sistema / anónimo') + '</td>' +
+          '<td><strong>' + esc(ACCIONES[a.action] || a.action) + '</strong></td>' +
+          '<td>' + esc(a.entity) + (a.entityId ? '<div class="milestone-sub mono">' + esc(a.entityId.slice(0, 8)) + '…</div>' : '') + '</td>' +
+          '<td class="mono">' + esc(Object.keys(a.metadata || {}).length ? JSON.stringify(a.metadata).slice(0, 80) : '—') + '</td>' +
+          '<td class="mono">' + esc(a.ip || '—') + '</td></tr>').join('') + '</tbody>'
+        : '<tr><td>' + vacio('fa-clock-rotate-left', 'No hay eventos con ese filtro.') + '</td></tr>';
+
+      document.getElementById('paginas').innerHTML = r.meta.totalPages > 1
+        ? '<button class="btn-sm btn-light" data-pagina="' + (pagina - 1) + '"' + (pagina <= 1 ? ' disabled' : '') + '>Anterior</button>' +
+          '<span>Página ' + pagina + ' de ' + r.meta.totalPages + '</span>' +
+          '<button class="btn-sm btn-light" data-pagina="' + (pagina + 1) + '"' + (pagina >= r.meta.totalPages ? ' disabled' : '') + '>Siguiente</button>'
+        : '';
+    }
+
+    document.getElementById('accion').innerHTML += Object.entries(ACCIONES).map(([clave, texto]) => '<option value="' + clave + '">' + texto + '</option>').join('');
+    document.getElementById('accion').addEventListener('change', () => { pagina = 1; cargar(); });
+    document.getElementById('paginas').addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-pagina]');
+      if (!boton) return;
+      pagina = Number(boton.dataset.pagina);
+      cargar();
+    });
+
+    iniciarPanel('Administrador').then(cargar).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

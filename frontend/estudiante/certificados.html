@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mis certificados</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="certificados" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main">
+          <div class="page-header">
+            <div>
+              <h1>Mis certificados</h1>
+              <p>Experiencia real, verificable por cualquier reclutador en segundos.</p>
+            </div>
+          </div>
+          <div id="lista"><div class="loading">Cargando...</div></div>
+        </div>
+
+        <div class="content-side">
+          <div class="card">
+            <div class="card-header"><h3>¿Qué hace único a tu certificado?</h3></div>
+            <div class="activity-list">
+              <div class="activity-item">
+                <div class="activity-icon"><i class="fa-solid fa-qrcode"></i></div>
+                <div><div class="activity-title">Código QR de verificación</div><div class="activity-sub">Cualquier reclutador confirma que es real</div></div>
+              </div>
+              <div class="activity-item">
+                <div class="activity-icon"><i class="fa-brands fa-github"></i></div>
+                <div><div class="activity-title">Enlace a tu código real</div><div class="activity-sub">Commits verificables, no solo un logo</div></div>
+              </div>
+              <div class="activity-item">
+                <div class="activity-icon"><i class="fa-solid fa-signature"></i></div>
+                <div><div class="activity-title">Firma digital y hash SHA-256</div><div class="activity-sub">Si alguien lo altera, la verificación falla</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    iniciarPanel('Estudiante').then(async () => {
+      const r = await api('/me/certificates');
+      document.getElementById('lista').innerHTML = r.data.length
+        ? r.data.map(tarjetaCertificado).join('')
+        : vacio('fa-award', 'Aún no tienes certificados. Termina un proyecto y la organización te evaluará para emitirlo.', '<a href="proyectos.html" class="btn-sm btn-blue">Ver mis proyectos</a>');
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

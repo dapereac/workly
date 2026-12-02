@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Explorar retos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="retos" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div>
+              <h1>Explorar retos</h1>
+              <p>Encuentra tu próximo proyecto y suma experiencia real a tu portafolio.</p>
+            </div>
+          </div>
+
+          <div class="filters-bar">
+            <select class="form-select" id="f-categoria" aria-label="Categoría">
+              <option value="">Todas las categorías</option>
+              <option>Desarrollo Web</option><option>Datos</option><option>Diseño UI/UX</option>
+              <option>Automatización</option><option>Móvil</option>
+            </select>
+            <select class="form-select" id="f-dificultad" aria-label="Nivel de complejidad">
+              <option value="">Cualquier nivel</option>
+              <option>Principiante</option><option>Intermedio</option><option>Avanzado</option>
+            </select>
+            <select class="form-select" id="f-tipo" aria-label="Tipo de organización">
+              <option value="">Cualquier organización</option>
+              <option>Fundación</option><option>Microempresa</option><option>PYME</option><option>Otro</option>
+            </select>
+            <input class="form-input" id="f-tecnologia" placeholder="Tecnología (ej: React)" aria-label="Tecnología" style="padding:10px 12px;font-size:13px;">
+          </div>
+
+          <div class="project-meta-row" style="margin-bottom:14px;">
+            <span id="resultado-texto">Buscando...</span>
+            <label style="display:flex;gap:6px;align-items:center;cursor:pointer;">
+              <input type="checkbox" id="f-orden"> Ordenar por mejor match
+            </label>
+          </div>
+
+          <div class="reto-grid" id="retos-grid"></div>
+          <div style="text-align:center;margin-top:18px;"><button class="btn-sm btn-light" id="ver-mas" hidden>Ver más retos</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let usuario;
+    let pagina = 1;
+    let retos = [];
+    let postulados = {};
+    let busqueda = '';
+
+    async function cargar(reiniciar) {
+      if (reiniciar) {
+        pagina = 1;
+        retos = [];
+      }
+      const filtros = new URLSearchParams({ page: pagina, limit: 12 });
+      if (busqueda) filtros.set('q', busqueda);
+      const campos = { category: 'f-categoria', difficulty: 'f-dificultad', organizationType: 'f-tipo', technology: 'f-tecnologia' };
+      for (const [clave, id] of Object.entries(campos)) {
+        const valor = document.getElementById(id).value.trim();
+        if (valor) filtros.set(clave, valor);
+      }
+
+      const respuesta = await api('/projects?' + filtros);
+      retos = retos.concat(respuesta.data);
+      document.getElementById('ver-mas').hidden = pagina >= respuesta.meta.totalPages;
+      document.getElementById('resultado-texto').textContent = respuesta.meta.total + (respuesta.meta.total === 1 ? ' reto encontrado' : ' retos encontrados');
+      dibujar();
+    }
+
+    function dibujar() {
+      let lista = retos;
+      if (document.getElementById('f-orden').checked) {
+        const skills = usuario.profile.skills;
+        lista = [...retos].sort((a, b) => calcularMatch(skills, b.technologies) - calcularMatch(skills, a.technologies));
+      }
+      document.getElementById('retos-grid').innerHTML = lista.length
+        ? lista.map((r) => tarjetaReto(r, usuario, postulados)).join('')
+        : vacio('fa-magnifying-glass', 'No hay retos con esos filtros. Prueba quitando alguno.');
+    }
+
+    window.alBuscar = (texto) => {
+      busqueda = texto;
+      cargar(true).catch((e) => toast(e.message, 'error'));
+    };
+
+    iniciarPanel('Estudiante').then(async (u) => {
+      usuario = u;
+      const mias = await api('/me/applications?limit=100');
+      mias.data.forEach((p) => { postulados[p.projectId] = 'Postulación ' + p.status.toLowerCase(); });
+
+      ['f-categoria', 'f-dificultad', 'f-tipo'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', () => cargar(true));
+      });
+      let espera;
+      document.getElementById('f-tecnologia').addEventListener('input', () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => cargar(true), 350);
+      });
+      document.getElementById('f-orden').addEventListener('change', dibujar);
+      document.getElementById('ver-mas').addEventListener('click', () => {
+        pagina++;
+        cargar(false);
+      });
+      await cargar(true);
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

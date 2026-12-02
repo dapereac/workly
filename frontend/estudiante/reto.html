@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Detalle del reto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="retos" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content" id="contenido">
+        <div class="loading" style="width:100%;">Cargando reto...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let usuario;
+    let reto;
+    let miPostulacion;
+
+    function dibujar() {
+      const perfil = usuario.profile;
+      const match = calcularMatch(perfil.skills, reto.technologies);
+      const [icono, color] = iconoCategoria(reto.category);
+
+      document.getElementById('contenido').innerHTML =
+        '<div class="content-main">' +
+          '<a href="retos.html" class="stat-link" style="margin-bottom:14px;"><i class="fa-solid fa-arrow-left"></i> Volver a los retos</a>' +
+          '<div class="card" style="margin:12px 0 20px;">' +
+            '<div class="project-top" style="margin-bottom:14px;">' +
+              '<div style="display:flex;gap:14px;align-items:center;">' +
+                '<div class="stat-icon ' + color + '" style="margin:0;width:48px;height:48px;font-size:20px;"><i class="fa-solid ' + icono + '"></i></div>' +
+                '<div><h1 style="font-size:21px;">' + esc(reto.title) + '</h1>' +
+                '<div class="project-org">' + esc(reto.organizationName) + ' · ' + esc(reto.organizationType) +
+                (reto.organizationVerified ? ' · <span style="color:var(--color-green);font-weight:700;"><i class="fa-solid fa-circle-check"></i> Verificada</span>' : '') + '</div></div>' +
+              '</div>' + badge(reto.status) +
+            '</div>' +
+            '<div class="posting-tags" style="margin-bottom:16px;">' +
+              '<span class="tag gray">' + esc(reto.category) + '</span>' +
+              '<span class="tag gray">' + esc(reto.modality) + '</span>' +
+              '<span class="tag ' + colorDificultad(reto.difficulty) + '">' + esc(reto.difficulty) + '</span>' +
+              '<span class="tag blue">' + dinero(reto.payment) + '</span>' +
+            '</div>' +
+            '<h3 class="section-title">Descripción</h3>' +
+            '<p class="detail-text">' + esc(reto.description) + '</p>' +
+            '<h3 class="section-title" style="margin-top:20px;">Tecnologías requeridas</h3>' +
+            '<div class="posting-tags">' + chipsTecnologias(reto.technologies, perfil.skills) + '</div>' +
+            '<div class="kv" style="margin-top:20px;">' +
+              '<div><div class="field-label">Inicio estimado</div><div class="field-value">' + fecha(reto.startDate) + '</div></div>' +
+              '<div><div class="field-label">Fin estimado</div><div class="field-value">' + fecha(reto.endDate) + '</div></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card">' +
+            '<div class="card-header"><h3>Hitos del proyecto (' + reto.milestones.length + ')</h3></div>' +
+            reto.milestones.map((h, i) =>
+              '<div class="field-row"><div style="display:flex;gap:12px;align-items:center;">' +
+              '<div class="milestone-num">' + (i + 1) + '</div><div class="field-value">' + esc(h.description) + '</div></div>' +
+              '<span class="posting-time" style="margin:0;">' + fecha(h.dueDate) + '</span></div>'
+            ).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="content-side">' +
+          '<div class="card">' +
+            '<div class="card-header"><h3>Tu compatibilidad</h3>' + htmlMatch(match) + '</div>' +
+            '<div class="progress-bar-track"><div class="progress-bar-fill" style="width:' + match + '%;background:var(--color-green);"></div></div>' +
+            '<p class="bio" style="margin:8px 0 0;">Tienes ' + reto.technologies.filter((t) => perfil.skills.map(normalizar).includes(normalizar(t))).length +
+            ' de ' + reto.technologies.length + ' tecnologías que pide el reto.</p>' +
+          '</div>' +
+          '<div class="card" id="caja-postulacion"></div>' +
+        '</div>';
+      dibujarPostulacion();
+    }
+
+    function dibujarPostulacion() {
+      const caja = document.getElementById('caja-postulacion');
+      const perfil = usuario.profile;
+
+      if (miPostulacion) {
+        caja.innerHTML = '<div class="card-header"><h3>Tu postulación</h3>' + badge(miPostulacion.status) + '</div>' +
+          '<p class="bio">' + esc(miPostulacion.message) + '</p>' +
+          '<div class="posting-time">Enviada ' + haceCuanto(miPostulacion.createdAt) + '</div>' +
+          (miPostulacion.status === 'Pendiente' ? '<button class="btn-sm btn-danger" id="btn-retirar">Retirar postulación</button>' : '') +
+          (miPostulacion.status === 'Aceptada' ? '<a href="proyecto.html?id=' + reto.id + '" class="btn-primary" style="width:100%;justify-content:center;">Ir al panel del proyecto</a>' : '');
+        const retirar = document.getElementById('btn-retirar');
+        if (retirar) retirar.addEventListener('click', () => conBoton(retirar, async () => {
+          try {
+            const r = await api('/applications/' + miPostulacion.id + '/withdraw', { method: 'PATCH' });
+            miPostulacion = r.data;
+            toast('Retiraste tu postulación');
+            dibujarPostulacion();
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        }));
+        return;
+      }
+
+      if (reto.status !== 'Publicado') {
+        caja.innerHTML = '<div class="alert info" style="margin:0;"><i class="fa-solid fa-circle-info"></i><div>Este reto ya no recibe postulaciones.</div></div>';
+        return;
+      }
+
+      if (reto.payment && perfil.subscriptionLevel !== 'Premium') {
+        caja.innerHTML = '<div class="upsell-box"><h4><i class="fa-solid fa-lock"></i> Reto con apoyo económico</h4>' +
+          '<p>Los retos con apoyo económico son para estudiantes Premium.</p>' +
+          '<a href="perfil.html#plan" class="btn-primary">Ver plan Premium</a></div>';
+        return;
+      }
+
+      caja.innerHTML = '<div class="card-header"><h3>Postularme</h3></div>' +
+        '<form id="form-postular">' +
+          '<label class="form-label" for="mensaje">Tu propuesta</label>' +
+          '<textarea class="form-textarea" id="mensaje" rows="6" placeholder="Cuéntale a la organización por qué quieres este reto, qué sabes hacer y cuánto tiempo le puedes dedicar."></textarea>' +
+          '<div class="form-hint" id="contador">Mínimo 20 caracteres</div>' +
+          '<button type="submit" class="btn-primary" style="width:100%;justify-content:center;margin-top:14px;"><i class="fa-solid fa-paper-plane"></i> Enviar postulación</button>' +
+        '</form>';
+
+      const mensaje = document.getElementById('mensaje');
+      mensaje.addEventListener('input', () => {
+        const n = mensaje.value.trim().length;
+        document.getElementById('contador').textContent = n < 20 ? 'Te faltan ' + (20 - n) + ' caracteres' : n + ' caracteres';
+      });
+      document.getElementById('form-postular').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (mensaje.value.trim().length < 20) return toast('Tu propuesta debe tener al menos 20 caracteres', 'error');
+        try {
+          await conBoton(e.target.querySelector('button'), async () => {
+            const r = await api('/projects/' + reto.id + '/applications', { method: 'POST', body: { message: mensaje.value.trim() } });
+            miPostulacion = r.data;
+          });
+          toast('¡Postulación enviada! La organización fue notificada.');
+          dibujarPostulacion();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      });
+    }
+
+    iniciarPanel('Estudiante').then(async (u) => {
+      usuario = u;
+      const id = parametro('id');
+      if (!id) return (window.location.href = 'retos.html');
+      const [respuesta, mias] = await Promise.all([api('/projects/' + id), api('/me/applications?limit=100')]);
+      reto = respuesta.data;
+      miPostulacion = mias.data.find((p) => p.projectId === id);
+      document.title = 'Workly – ' + reto.title;
+      dibujar();
+    }).catch((error) => {
+      document.getElementById('contenido').innerHTML = vacio('fa-triangle-exclamation', error.message, '<a href="retos.html" class="btn-sm btn-light">Volver a los retos</a>');
+    });
+  </script>
+</body>
+</html>

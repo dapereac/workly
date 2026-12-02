@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Publicar reto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+<style>
+  .choice-card { font-family: inherit; }
+  .preview-icon.stat-icon { margin-bottom: 12px; }
+</style>
+</head>
+<body data-page="publicar" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main">
+          <div id="alerta"></div>
+          <div class="page-header">
+            <div>
+              <h1 id="titulo-pagina">Publicar un reto</h1>
+              <p>Describe tu necesidad. Los estudiantes con las habilidades adecuadas podrán postularse.</p>
+            </div>
+          </div>
+
+          <form id="form-reto" novalidate>
+            <div class="card" style="margin-bottom:20px;">
+              <div class="card-header"><h3>Información del reto</h3></div>
+              <div class="form-group">
+                <label class="form-label" for="titulo">Título del reto</label>
+                <input class="form-input" id="titulo" maxlength="140" placeholder="Ej: Sistema de inventario para la tienda">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="descripcion">Descripción</label>
+                <textarea class="form-textarea" id="descripcion" rows="5" placeholder="¿Qué problema tienes? ¿Qué esperas que el estudiante construya?"></textarea>
+                <div class="form-hint" id="desc-contador">Mínimo 20 caracteres</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Categoría</label>
+                <div class="choice-grid" id="categorias"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="modalidad">Modalidad</label>
+                  <select class="form-select" id="modalidad"><option>Remoto</option><option>Híbrido</option><option>Presencial</option></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="dificultad">Nivel de complejidad</label>
+                  <select class="form-select" id="dificultad"><option>Principiante</option><option selected>Intermedio</option><option>Avanzado</option></select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tec-input">Tecnologías requeridas</label>
+                <div class="chips-input" id="tecnologias"><input id="tec-input" placeholder="Escribe y presiona Enter (ej: React)"></div>
+                <div class="form-hint">Las usamos para calcular el match con los estudiantes.</div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:20px;">
+              <div class="card-header"><h3>Fechas e hitos</h3></div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="inicio">Fecha de inicio (opcional)</label>
+                  <input class="form-input" type="date" id="inicio">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="fin">Fecha de fin (opcional)</label>
+                  <input class="form-input" type="date" id="fin">
+                </div>
+              </div>
+              <label class="form-label">Hitos (entregables)</label>
+              <div id="hitos"></div>
+              <button type="button" class="btn-sm btn-light" id="agregar-hito"><i class="fa-solid fa-plus"></i> Agregar hito</button>
+              <div class="form-hint">Cada hito necesita una fecha límite futura. El estudiante entregará un enlace de GitHub por cada uno.</div>
+            </div>
+
+            <div class="card" style="margin-bottom:20px;">
+              <div class="card-header"><h3>Apoyo económico (opcional)</h3></div>
+              <div class="toggle-row">
+                <div class="toggle-label">¿Este reto tiene apoyo económico para el estudiante?<small>Si lo activas, solo podrán postularse estudiantes Premium.</small></div>
+                <label class="switch"><input type="checkbox" id="con-pago" aria-label="El reto tiene apoyo económico"><span class="slider"></span></label>
+              </div>
+              <div class="form-group" id="caja-pago" hidden>
+                <label class="form-label" for="pago">Valor total en COP</label>
+                <input class="form-input" type="number" min="0" step="10000" id="pago" placeholder="500000">
+              </div>
+            </div>
+
+            <div class="actions-row" style="justify-content:flex-end;">
+              <button type="submit" class="btn-outline" style="width:auto;padding:12px 20px;" data-accion="borrador"><i class="fa-regular fa-floppy-disk"></i> Guardar borrador</button>
+              <button type="submit" class="btn-primary" data-accion="publicar" id="btn-publicar"><i class="fa-solid fa-rocket"></i> Publicar reto</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="content-side">
+          <div class="card" style="position:sticky;top:20px;">
+            <div class="card-header"><h3>Vista previa</h3></div>
+            <div class="preview-card">
+              <div class="preview-icon" id="pv-icono"><i class="fa-solid fa-code"></i></div>
+              <div class="preview-title" id="pv-titulo">Título de tu reto</div>
+              <div class="preview-company" id="pv-org"></div>
+              <div class="posting-tags" id="pv-tags"></div>
+              <div class="preview-price" id="pv-pago">Voluntariado</div>
+            </div>
+            <p class="form-hint">Así verán los estudiantes tu reto en el catálogo.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    function alertaVerificacion(usuario) {
+      const estado = usuario.profile.verificationStatus;
+      if (estado === 'Verificado') return '';
+      if (estado === 'Rechazado') {
+        return '<div class="alert danger"><i class="fa-solid fa-circle-xmark"></i><div><strong>Tu organización fue rechazada</strong>' +
+          'Revisa que el NIT y los datos de tu perfil sean correctos y contacta al administrador.</div></div>';
+      }
+      return '<div class="alert warning"><i class="fa-solid fa-hourglass-half"></i><div><strong>Tu organización está en verificación</strong>' +
+        'El administrador revisará tus datos. Mientras tanto puedes crear retos como borrador; podrás publicarlos cuando estés verificado.</div></div>';
+    }
+
+    const CATEGORIAS = ['Desarrollo Web', 'Datos', 'Diseño UI/UX', 'Automatización', 'Móvil'];
+    let categoria = 'Desarrollo Web';
+    let tecnologias = [];
+    let editandoId = parametro('id');
+    let usuario;
+
+    function manana(dias) {
+      const d = new Date();
+      d.setDate(d.getDate() + dias);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function dibujarCategorias() {
+      document.getElementById('categorias').innerHTML = CATEGORIAS.map((c) => {
+        const [icono] = iconoCategoria(c);
+        return '<button type="button" class="choice-card' + (c === categoria ? ' selected' : '') + '" data-categoria="' + c + '"><i class="fa-solid ' + icono + '"></i> ' + c + '</button>';
+      }).join('');
+    }
+
+    function dibujarTecnologias() {
+      const caja = document.getElementById('tecnologias');
+      caja.querySelectorAll('.chip').forEach((c) => c.remove());
+      const input = document.getElementById('tec-input');
+      tecnologias.forEach((t, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.innerHTML = esc(t) + ' <button type="button" data-quitar-tec="' + i + '" aria-label="Quitar ' + esc(t) + '"><i class="fa-solid fa-xmark"></i></button>';
+        caja.insertBefore(chip, input);
+      });
+      vistaPrevia();
+    }
+
+    function agregarHito(descripcion = '', fechaLimite = manana(30)) {
+      const fila = document.createElement('div');
+      fila.className = 'milestone-row';
+      fila.innerHTML = '<input class="form-input" placeholder="Ej: Diseño de la base de datos" value="' + esc(descripcion) + '" aria-label="Descripción del hito">' +
+        '<input class="form-input" type="date" value="' + fechaLimite + '" min="' + manana(1) + '" aria-label="Fecha límite">' +
+        '<button type="button" class="icon-btn" data-quitar-hito aria-label="Quitar hito"><i class="fa-solid fa-trash"></i></button>';
+      document.getElementById('hitos').appendChild(fila);
+    }
+
+    function vistaPrevia() {
+      const [icono, color] = iconoCategoria(categoria);
+      document.getElementById('pv-icono').className = 'preview-icon stat-icon ' + color;
+      document.getElementById('pv-icono').innerHTML = '<i class="fa-solid ' + icono + '"></i>';
+      document.getElementById('pv-titulo').textContent = document.getElementById('titulo').value || 'Título de tu reto';
+      document.getElementById('pv-org').textContent = (usuario ? usuario.name : '') + ' · ' + categoria;
+      document.getElementById('pv-tags').innerHTML =
+        '<span class="tag gray">' + esc(document.getElementById('modalidad').value) + '</span>' +
+        '<span class="tag ' + colorDificultad(document.getElementById('dificultad').value) + '">' + esc(document.getElementById('dificultad').value) + '</span>' +
+        tecnologias.slice(0, 3).map((t) => '<span class="tag blue">' + esc(t) + '</span>').join('');
+      const conPago = document.getElementById('con-pago').checked;
+      document.getElementById('pv-pago').textContent = conPago ? dinero(Number(document.getElementById('pago').value)) : 'Voluntariado';
+    }
+
+    function leerFormulario() {
+      const hitos = [...document.querySelectorAll('#hitos .milestone-row')].map((fila) => {
+        const campos = fila.querySelectorAll('input');
+        return { description: campos[0].value.trim(), dueDate: campos[1].value };
+      });
+      const conPago = document.getElementById('con-pago').checked;
+      return {
+        title: document.getElementById('titulo').value.trim(),
+        description: document.getElementById('descripcion').value.trim(),
+        category: categoria,
+        modality: document.getElementById('modalidad').value,
+        difficulty: document.getElementById('dificultad').value,
+        technologies: tecnologias,
+        startDate: document.getElementById('inicio').value || null,
+        endDate: document.getElementById('fin').value || null,
+        payment: conPago ? Number(document.getElementById('pago').value) || null : null,
+        milestones: hitos
+      };
+    }
+
+    function validar(datos) {
+      if (datos.title.length < 5) return 'El título debe tener al menos 5 caracteres';
+      if (datos.description.length < 20) return 'La descripción debe tener al menos 20 caracteres';
+      if (!datos.technologies.length) return 'Agrega al menos una tecnología';
+      if (!datos.milestones.length) return 'Agrega al menos un hito';
+      for (const h of datos.milestones) {
+        if (h.description.length < 5) return 'Cada hito necesita una descripción de al menos 5 caracteres';
+        if (!h.dueDate || diasHasta(h.dueDate) < 1) return 'Las fechas de los hitos deben ser futuras';
+      }
+      if (datos.startDate && datos.endDate && datos.endDate < datos.startDate) return 'La fecha de fin debe ser posterior a la de inicio';
+      return null;
+    }
+
+    document.getElementById('categorias').addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-categoria]');
+      if (!boton) return;
+      categoria = boton.dataset.categoria;
+      dibujarCategorias();
+      vistaPrevia();
+    });
+
+    document.getElementById('tec-input').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ',') return;
+      e.preventDefault();
+      const valor = e.target.value.trim().replace(/,$/, '');
+      if (valor && !tecnologias.some((t) => t.toLowerCase() === valor.toLowerCase())) tecnologias.push(valor);
+      e.target.value = '';
+      dibujarTecnologias();
+    });
+
+    document.getElementById('tecnologias').addEventListener('click', (e) => {
+      const quitar = e.target.closest('[data-quitar-tec]');
+      if (quitar) {
+        tecnologias.splice(Number(quitar.dataset.quitarTec), 1);
+        dibujarTecnologias();
+      }
+      document.getElementById('tec-input').focus();
+    });
+
+    document.getElementById('hitos').addEventListener('click', (e) => {
+      const quitar = e.target.closest('[data-quitar-hito]');
+      if (quitar) quitar.parentElement.remove();
+    });
+    document.getElementById('agregar-hito').addEventListener('click', () => agregarHito('', manana(30 * (document.querySelectorAll('#hitos .milestone-row').length + 1))));
+
+    document.getElementById('con-pago').addEventListener('change', (e) => {
+      document.getElementById('caja-pago').hidden = !e.target.checked;
+      vistaPrevia();
+    });
+    ['titulo', 'modalidad', 'dificultad', 'pago'].forEach((id) => document.getElementById(id).addEventListener('input', vistaPrevia));
+    document.getElementById('descripcion').addEventListener('input', (e) => {
+      const n = e.target.value.trim().length;
+      document.getElementById('desc-contador').textContent = n < 20 ? 'Te faltan ' + (20 - n) + ' caracteres' : n + ' caracteres';
+    });
+
+    document.getElementById('form-reto').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const accion = e.submitter ? e.submitter.dataset.accion : 'borrador';
+      const pendiente = document.getElementById('tec-input').value.trim();
+      if (pendiente) {
+        tecnologias.push(pendiente);
+        document.getElementById('tec-input').value = '';
+        dibujarTecnologias();
+      }
+      const datos = leerFormulario();
+      const error = validar(datos);
+      if (error) return toast(error, 'error');
+
+      try {
+        await conBoton(e.submitter, async () => {
+          const respuesta = editandoId
+            ? await api('/projects/' + editandoId, { method: 'PUT', body: datos })
+            : await api('/projects', { method: 'POST', body: datos });
+          editandoId = respuesta.data.id;
+          if (accion === 'publicar') {
+            try {
+              await api('/projects/' + editandoId + '/publish', { method: 'PATCH' });
+              toast('¡Reto publicado!');
+            } catch (errorPublicar) {
+              toast('Se guardó como borrador. ' + errorPublicar.message, 'error');
+            }
+          } else {
+            toast('Borrador guardado');
+          }
+          setTimeout(() => { window.location.href = 'proyecto.html?id=' + editandoId; }, 900);
+        });
+      } catch (errorGuardar) {
+        toast(errorGuardar.message, 'error');
+      }
+    });
+
+    iniciarPanel('Organizacion').then(async (u) => {
+      usuario = u;
+      document.getElementById('alerta').innerHTML = alertaVerificacion(usuario);
+      if (usuario.profile.verificationStatus !== 'Verificado') {
+        document.getElementById('btn-publicar').disabled = true;
+        document.getElementById('btn-publicar').title = 'Disponible cuando tu organización esté verificada';
+      }
+
+      if (editandoId) {
+        const reto = (await api('/projects/' + editandoId)).data;
+        if (reto.status !== 'Borrador') {
+          toast('Solo se pueden editar retos en borrador', 'error');
+          return setTimeout(() => { window.location.href = 'proyecto.html?id=' + editandoId; }, 1200);
+        }
+        document.getElementById('titulo-pagina').textContent = 'Editar borrador';
+        document.getElementById('titulo').value = reto.title;
+        document.getElementById('descripcion').value = reto.description;
+        document.getElementById('modalidad').value = reto.modality;
+        document.getElementById('dificultad').value = reto.difficulty;
+        document.getElementById('inicio').value = reto.startDate || '';
+        document.getElementById('fin').value = reto.endDate || '';
+        if (reto.payment) {
+          document.getElementById('con-pago').checked = true;
+          document.getElementById('caja-pago').hidden = false;
+          document.getElementById('pago').value = reto.payment;
+        }
+        categoria = reto.category;
+        tecnologias = [...reto.technologies];
+        reto.milestones.forEach((h) => agregarHito(h.description, diasHasta(h.dueDate) > 0 ? h.dueDate : manana(30)));
+      } else {
+        agregarHito('Primera entrega', manana(30));
+      }
+      dibujarCategorias();
+      dibujarTecnologias();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

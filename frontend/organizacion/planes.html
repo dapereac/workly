@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Planes</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="planes" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div>
+              <h1>Planes para organizaciones</h1>
+              <p>Publicar retos siempre es gratis. Con Talento destacado tus retos aparecen primero en el catálogo.</p>
+            </div>
+          </div>
+          <div class="plans-grid" id="planes" style="grid-template-columns: repeat(2, 1fr);"></div>
+          <div class="alert info" style="margin-top:20px;">
+            <i class="fa-solid fa-circle-info"></i>
+            <div><strong>¿Buscas contratar talento?</strong>Los reclutadores tienen su propia cuenta para ver el catálogo de estudiantes certificados.
+            Puedes crearla con otro correo desde <a href="../login.html#registro-reclutador" class="evidence-link">la página de registro</a>.</div>
+          </div>
+          <p class="form-hint">Activación de prueba: el cobro real está fuera del alcance de esta versión.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let usuario;
+
+    function tarjetaPlan(id, nombre, precio, descripcion, beneficios, destacado) {
+      const actual = usuario.profile.subscriptionLevel === id;
+      return '<div class="plan-card' + (destacado ? ' featured' : '') + (actual ? ' current' : '') + '">' +
+        (actual ? '<span class="plan-badge">Tu plan actual</span>' : '') +
+        '<div class="plan-name">' + nombre + '</div>' +
+        '<div class="plan-price">' + precio + '</div>' +
+        '<div class="plan-desc">' + descripcion + '</div>' +
+        '<ul class="plan-features">' + beneficios.map((b) => '<li><i class="fa-solid fa-check"></i> ' + b + '</li>').join('') + '</ul>' +
+        (actual ? '<button class="btn-plan outline" disabled>Plan actual</button>'
+                : '<button class="btn-plan ' + (destacado ? 'primary' : 'outline') + '" data-plan="' + id + '">Cambiar a ' + nombre + '</button>') +
+      '</div>';
+    }
+
+    function dibujar() {
+      document.getElementById('planes').innerHTML =
+        tarjetaPlan('Gratuito', 'Gratis', '$0', 'Para empezar a publicar retos', [
+          'Retos ilimitados', 'Postulaciones con match automático', 'Seguimiento de hitos', 'Evaluación y certificados'
+        ], false) +
+        tarjetaPlan('Destacado', 'Talento destacado', '$20.000<span>/mes</span>', 'Para llegar a más estudiantes', [
+          'Todo lo del plan gratis', 'Tus retos aparecen primero en el catálogo', 'Insignia "Destacado" en tus retos', 'Talento sugerido con disponibilidad'
+        ], true);
+    }
+
+    document.getElementById('planes').addEventListener('click', async (e) => {
+      const boton = e.target.closest('[data-plan]');
+      if (!boton) return;
+      try {
+        await conBoton(boton, async () => {
+          usuario = (await api('/me/plan', { method: 'PATCH', body: { plan: boton.dataset.plan } })).data;
+        });
+        actualizarUsuario(usuario);
+        toast('Plan actualizado');
+        dibujar();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+
+    iniciarPanel('Organizacion').then((u) => {
+      usuario = u;
+      dibujar();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

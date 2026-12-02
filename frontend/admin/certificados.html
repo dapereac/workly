@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Certificados</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="certificados" data-user-type="admin">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div><h1>Certificados emitidos</h1><p>Audita los certificados y revoca los que tengan problemas.</p></div>
+          </div>
+          <div class="card table-wrap"><table class="data-table" id="tabla"></table></div>
+          <div class="pagination" id="paginas"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script>
+    let pagina = 1;
+    let busqueda = '';
+
+    async function cargar() {
+      const filtros = new URLSearchParams({ page: pagina, limit: 15 });
+      if (busqueda) filtros.set('q', busqueda);
+      const r = await api('/admin/certificates?' + filtros);
+      const tabla = document.getElementById('tabla');
+      tabla.innerHTML = r.data.length ? '<thead><tr><th>Estudiante</th><th>Rol / Proyecto</th><th>Emitido</th><th>Integridad</th><th>Estado</th><th></th></tr></thead><tbody>' +
+        r.data.map((c) =>
+          '<tr><td><strong>' + esc(c.studentName) + '</strong><div class="milestone-sub mono">' + esc(c.qrCode) + '</div></td>' +
+          '<td>' + esc(c.role) + '<div class="milestone-sub">' + esc(c.projectTitle) + ' · ' + esc(c.organizationName) + '</div></td>' +
+          '<td>' + fecha(c.issuedAt) + '</td>' +
+          '<td>' + (c.hashValid && c.signatureValid ? '<span class="tag green"><i class="fa-solid fa-lock"></i> Íntegro</span>' : '<span class="tag red">Alterado</span>') + '</td>' +
+          '<td>' + badge(c.status) + (c.revocationReason ? '<div class="milestone-sub">' + esc(c.revocationReason) + '</div>' : '') + '</td>' +
+          '<td><div class="actions-row" style="justify-content:flex-end;">' +
+            '<a class="btn-sm btn-light" href="../verificar.html?codigo=' + encodeURIComponent(c.qrCode) + '">Ver</a>' +
+            (c.status === 'Vigente' ? '<button class="btn-sm btn-danger" data-revocar="' + c.id + '">Revocar</button>' : '') +
+          '</div></td></tr>').join('') + '</tbody>'
+        : '<tr><td>' + vacio('fa-award', 'No hay certificados.') + '</td></tr>';
+
+      document.getElementById('paginas').innerHTML = r.meta.totalPages > 1
+        ? '<button class="btn-sm btn-light" data-pagina="' + (pagina - 1) + '"' + (pagina <= 1 ? ' disabled' : '') + '>Anterior</button>' +
+          '<span>Página ' + pagina + ' de ' + r.meta.totalPages + '</span>' +
+          '<button class="btn-sm btn-light" data-pagina="' + (pagina + 1) + '"' + (pagina >= r.meta.totalPages ? ' disabled' : '') + '>Siguiente</button>'
+        : '';
+    }
+
+    window.alBuscar = (texto) => {
+      busqueda = texto;
+      pagina = 1;
+      cargar();
+    };
+
+    document.getElementById('paginas').addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-pagina]');
+      if (!boton) return;
+      pagina = Number(boton.dataset.pagina);
+      cargar();
+    });
+
+    document.getElementById('tabla').addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-revocar]');
+      if (!boton) return;
+      const modal = abrirModal('Revocar certificado', '<form><p class="bio">El certificado aparecerá como <strong>Revocado</strong> en la verificación pública. Esta acción queda en la auditoría.</p>' +
+        '<label class="form-label" for="motivo">Motivo</label><textarea class="form-textarea" id="motivo" placeholder="Mínimo 10 caracteres"></textarea>' +
+        '<div class="actions-row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="btn-sm btn-light" data-cerrar-modal>Cancelar</button>' +
+        '<button type="submit" class="btn-sm btn-danger">Revocar</button></div></form>');
+      modal.querySelector('form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const reason = document.getElementById('motivo').value.trim();
+        if (reason.length < 10) return toast('El motivo debe tener al menos 10 caracteres', 'error');
+        try {
+          await api('/certificates/' + boton.dataset.revocar + '/revoke', { method: 'POST', body: { reason } });
+          cerrarModal();
+          toast('Certificado revocado');
+          await cargar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      });
+    });
+
+    iniciarPanel('Administrador').then(cargar).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

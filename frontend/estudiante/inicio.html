@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Inicio</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="inicio" data-user-type="estudiante">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main">
+          <div class="page-header">
+            <div>
+              <h1 id="saludo">¡Hola! 👋</h1>
+              <p>Descubre retos reales, suma experiencia y construye tu portafolio verificable.</p>
+            </div>
+            <a href="retos.html" class="btn-primary"><i class="fa-solid fa-compass"></i> Explorar retos</a>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon blue"><i class="fa-solid fa-briefcase"></i></div>
+              <div class="stat-value" id="st-postulaciones">0</div>
+              <div class="stat-label">Postulaciones</div>
+              <a href="postulaciones.html" class="stat-link">Ver todas <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon amber"><i class="fa-regular fa-clock"></i></div>
+              <div class="stat-value" id="st-pendientes">0</div>
+              <div class="stat-label">Esperando respuesta</div>
+              <a href="postulaciones.html" class="stat-link">Ver todas <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green"><i class="fa-solid fa-folder-open"></i></div>
+              <div class="stat-value" id="st-proyectos">0</div>
+              <div class="stat-label">Proyectos en curso</div>
+              <a href="proyectos.html" class="stat-link">Ver todos <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple"><i class="fa-solid fa-award"></i></div>
+              <div class="stat-value" id="st-certificados">0</div>
+              <div class="stat-label">Certificados</div>
+              <a href="certificados.html" class="stat-link">Ver todos <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+          </div>
+
+          <div class="card-header" style="margin-bottom:14px;">
+            <h3 style="font-size:16px;">Retos recomendados para ti</h3>
+            <a href="retos.html">Ver todos</a>
+          </div>
+          <div class="posting-list" id="recomendados"><div class="loading">Cargando retos...</div></div>
+        </div>
+
+        <div class="content-side">
+          <div class="card">
+            <div class="card-header"><h3>Tu resumen profesional</h3><a href="perfil.html">Editar</a></div>
+            <p class="bio" id="resumen-bio"></p>
+            <div class="skills-label">Habilidades principales</div>
+            <div class="skills" id="resumen-skills"></div>
+          </div>
+
+          <div class="card">
+            <div class="progress-ring-wrap">
+              <div class="progress-ring">
+                <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="var(--color-border)" stroke-width="7"/>
+                  <circle id="ring" cx="36" cy="36" r="30" fill="none" stroke="var(--color-primary)" stroke-width="7"
+                    stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" transform="rotate(-90 36 36)"/>
+                </svg>
+                <div class="progress-value" id="ring-valor">0%</div>
+              </div>
+              <div>
+                <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;" id="ring-titulo">Completa tu perfil</div>
+                <div style="font-size:12.5px; color:var(--color-text-secondary); margin-bottom:8px;">Un perfil completo te ayuda a destacar ante las organizaciones.</div>
+                <a href="perfil.html" class="stat-link">Completar perfil <i class="fa-solid fa-arrow-right"></i></a>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Próximas entregas</h3><a href="proyectos.html">Mis proyectos</a></div>
+            <div class="activity-list" id="entregas"><div class="loading">Cargando...</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    function porcentajePerfil(perfil) {
+      const pasos = [
+        perfil.bio, perfil.location, perfil.githubUrl, perfil.linkedinUrl || perfil.portfolioUrl,
+        perfil.skills && perfil.skills.length >= 3, perfil.university, perfil.availabilityHours
+      ];
+      return Math.round((pasos.filter(Boolean).length / pasos.length) * 100);
+    }
+
+    iniciarPanel('Estudiante').then(async (usuario) => {
+      const perfil = usuario.profile;
+      document.getElementById('saludo').textContent = '¡Hola, ' + usuario.name.split(' ')[0] + '! 👋';
+      document.getElementById('resumen-bio').textContent = perfil.bio || 'Aún no has escrito tu resumen. Cuéntales a las organizaciones quién eres.';
+      document.getElementById('resumen-skills').innerHTML = perfil.skills.map((s) => '<span class="skill-tag">' + esc(s) + '</span>').join('');
+
+      const pct = porcentajePerfil(perfil);
+      document.getElementById('ring').setAttribute('stroke-dashoffset', 188.5 - (188.5 * pct) / 100);
+      document.getElementById('ring-valor').textContent = pct + '%';
+      document.getElementById('ring-titulo').textContent = pct === 100 ? '¡Perfil completo!' : '¡Vas por buen camino!';
+
+      const [postulaciones, proyectos, certificados, catalogo] = await Promise.all([
+        api('/me/applications?limit=100'),
+        api('/me/projects?limit=100'),
+        api('/me/certificates'),
+        api('/projects?limit=50')
+      ]);
+
+      const enCurso = proyectos.data.filter((p) => p.status === 'En Proceso');
+      document.getElementById('st-postulaciones').textContent = postulaciones.meta.total;
+      document.getElementById('st-pendientes').textContent = postulaciones.data.filter((p) => p.status === 'Pendiente').length;
+      document.getElementById('st-proyectos').textContent = enCurso.length;
+      document.getElementById('st-certificados').textContent = certificados.data.filter((c) => c.status === 'Vigente').length;
+
+      const yaPostulado = new Set(postulaciones.data.map((p) => p.projectId));
+      const recomendados = catalogo.data
+        .filter((r) => !yaPostulado.has(r.id))
+        .sort((a, b) => calcularMatch(perfil.skills, b.technologies) - calcularMatch(perfil.skills, a.technologies))
+        .slice(0, 4);
+      document.getElementById('recomendados').innerHTML = recomendados.length
+        ? recomendados.map((r) => filaReto(r, usuario)).join('')
+        : vacio('fa-compass', 'Ya te postulaste a todos los retos abiertos. ¡Vuelve pronto!');
+
+      const hitos = [];
+      for (const proyecto of enCurso) {
+        const respuesta = await api('/projects/' + proyecto.id + '/milestones');
+        respuesta.data.filter((h) => h.status !== 'Completado').forEach((h) => hitos.push({ ...h, proyecto }));
+      }
+      hitos.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      document.getElementById('entregas').innerHTML = hitos.length
+        ? hitos.slice(0, 4).map((h) => {
+            const dias = diasHasta(h.dueDate);
+            const cuando = dias < 0 ? 'Venció hace ' + Math.abs(dias) + ' días' : dias === 0 ? 'Vence hoy' : 'Vence en ' + dias + ' días';
+            return '<a href="proyecto.html?id=' + h.proyecto.id + '" class="activity-item">' +
+              '<div class="activity-icon"' + (dias < 0 ? ' style="background:#fdecec;color:var(--color-red);"' : '') + '><i class="fa-regular fa-clock"></i></div>' +
+              '<div><div class="activity-title">' + esc(h.description) + '</div>' +
+              '<div class="activity-sub">' + esc(h.proyecto.title) + ' · ' + cuando + '</div></div></a>';
+          }).join('')
+        : '<p class="bio" style="margin:0;">No tienes entregas pendientes.</p>';
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

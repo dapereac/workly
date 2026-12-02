@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Talento certificado</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="inicio" data-user-type="reclutador">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div id="alerta"></div>
+          <div class="page-header">
+            <div>
+              <h1>Talento certificado</h1>
+              <p>Estudiantes con experiencia real, evaluada por las organizaciones y verificable con QR.</p>
+            </div>
+            <a href="../verificar.html" class="btn-primary"><i class="fa-solid fa-qrcode"></i> Verificar un certificado</a>
+          </div>
+          <div class="filters-bar" style="grid-template-columns: 1fr 1fr;">
+            <input class="form-input" id="f-habilidad" placeholder="Habilidad del estudiante (ej: React)" aria-label="Habilidad" style="padding:10px 12px;font-size:13px;">
+            <input class="form-input" id="f-tecnologia" placeholder="Tecnología del proyecto (ej: PostgreSQL)" aria-label="Tecnología" style="padding:10px 12px;font-size:13px;">
+          </div>
+          <div class="project-meta-row" style="margin-bottom:14px;"><span id="total">Buscando...</span></div>
+          <div class="reto-grid" id="lista"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let busqueda = '';
+
+    function tarjetaTalento(c) {
+      return '<div class="reto-card">' +
+        '<div class="reto-card-top"><div style="display:flex;gap:12px;align-items:center;">' +
+          '<div class="avatar" style="width:44px;height:44px;">' + esc(iniciales(c.studentName)) + '</div>' +
+          '<div><div class="posting-title">' + esc(c.studentName) + '</div><div class="posting-company" style="margin:0;">' + esc(c.studentUniversity) + '</div></div>' +
+        '</div>' + (c.evaluationScore ? estrellas(c.evaluationScore) : '') + '</div>' +
+        '<div class="field-label">Rol certificado</div><div class="field-value" style="color:var(--color-primary);">' + esc(c.role) + '</div>' +
+        '<div class="posting-company" style="margin-top:6px;">' + esc(c.projectTitle) + ' · ' + esc(c.organizationName) + ' · ' + c.experienceMonths + ' meses</div>' +
+        '<div class="posting-tags">' + c.studentSkills.slice(0, 6).map((s) => '<span class="tag gray">' + esc(s) + '</span>').join('') + '</div>' +
+        (c.evaluationComment ? '<p class="bio" style="margin:12px 0 0;">"' + esc(c.evaluationComment) + '"</p>' : '') +
+        '<div class="posting-extra"><div class="actions-row">' +
+          '<a class="btn-sm btn-light" target="_blank" rel="noopener" href="' + esc(c.repositoryUrl) + '"><i class="fa-brands fa-github"></i> Código</a>' +
+          '<a class="btn-sm btn-light" target="_blank" href="' + urlPdf(c.qrCode) + '"><i class="fa-solid fa-file-pdf"></i> PDF</a></div>' +
+          '<a class="btn-apply" href="' + urlCertificado(c.qrCode) + '">Verificar</a>' +
+        '</div>' +
+      '</div>';
+    }
+
+    async function cargar() {
+      const filtros = new URLSearchParams({ limit: 50 });
+      if (busqueda) filtros.set('q', busqueda);
+      const habilidad = document.getElementById('f-habilidad').value.trim();
+      const tecnologia = document.getElementById('f-tecnologia').value.trim();
+      if (habilidad) filtros.set('skill', habilidad);
+      if (tecnologia) filtros.set('technology', tecnologia);
+      const r = await api('/talent?' + filtros);
+      document.getElementById('total').textContent = r.meta.total + ' certificados vigentes';
+      document.getElementById('lista').innerHTML = r.data.length
+        ? r.data.map(tarjetaTalento).join('')
+        : vacio('fa-users', 'No encontramos talento con esos filtros.');
+    }
+
+    window.alBuscar = (texto) => {
+      busqueda = texto;
+      cargar().catch((e) => toast(e.message, 'error'));
+    };
+
+    iniciarPanel('Reclutador').then(async (usuario) => {
+      if (usuario.profile.verificationStatus !== 'Verificado') {
+        document.getElementById('alerta').innerHTML = '<div class="alert warning"><i class="fa-solid fa-hourglass-half"></i><div><strong>Tu cuenta está ' +
+          (usuario.profile.verificationStatus === 'Rechazado' ? 'rechazada' : 'en verificación') + '</strong>' +
+          'Por seguridad de los estudiantes, el catálogo de talento solo está disponible para reclutadores verificados por el administrador. Mientras tanto puedes verificar certificados con su código.</div></div>';
+        document.getElementById('total').textContent = '';
+        document.querySelector('.filters-bar').hidden = true;
+        return;
+      }
+      let espera;
+      ['f-habilidad', 'f-tecnologia'].forEach((id) => document.getElementById(id).addEventListener('input', () => {
+        clearTimeout(espera);
+        espera = setTimeout(cargar, 350);
+      }));
+      await cargar();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

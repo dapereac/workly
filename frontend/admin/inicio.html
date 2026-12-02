@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Administración</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="inicio" data-user-type="admin">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content">
+        <div class="content-main" style="flex: 1;">
+          <div class="page-header">
+            <div><h1>Panel de administración</h1><p>Estado general de la plataforma.</p></div>
+          </div>
+          <div id="pendientes"></div>
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-user-graduate"></i></div><div class="stat-value" id="m-estudiantes">0</div><div class="stat-label">Estudiantes</div></div>
+            <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-building"></i></div><div class="stat-value" id="m-organizaciones">0</div><div class="stat-label">Organizaciones</div></div>
+            <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-user-tie"></i></div><div class="stat-value" id="m-reclutadores">0</div><div class="stat-label">Reclutadores</div></div>
+            <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-file-lines"></i></div><div class="stat-value" id="m-postulaciones">0</div><div class="stat-label">Postulaciones</div></div>
+          </div>
+          <div class="content" style="padding:0;">
+            <div class="content-main">
+              <div class="card"><div class="card-header"><h3>Retos por estado</h3></div><div id="m-proyectos"></div></div>
+            </div>
+            <div class="content-side">
+              <div class="card"><div class="card-header"><h3>Certificados</h3><a href="certificados.html">Ver todos</a></div>
+                <div class="field-row"><div class="field-label">Vigentes</div><div class="big-number" id="m-vigentes" style="font-size:22px;color:var(--color-green);">0</div></div>
+                <div class="field-row"><div class="field-label">Revocados</div><div class="big-number" id="m-revocados" style="font-size:22px;color:var(--color-red);">0</div></div>
+                <div class="field-row"><div class="field-label">Evaluaciones</div><div class="big-number" id="m-evaluaciones" style="font-size:22px;">0</div></div>
+              </div>
+              <div class="card"><div class="card-header"><h3>Auditoría</h3><a href="auditoria.html">Ver registro</a></div>
+                <div class="big-number" id="m-auditoria">0</div><div class="stat-label">eventos registrados</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script>
+    iniciarPanel('Administrador').then(async () => {
+      const [metricas, orgs, reclutadores] = await Promise.all([
+        api('/admin/metrics'),
+        api('/admin/organizations?status=Pendiente'),
+        api('/admin/recruiters?status=Pendiente')
+      ]);
+      const m = metricas.data;
+      document.getElementById('m-estudiantes').textContent = m.users.students;
+      document.getElementById('m-organizaciones').textContent = m.users.organizations;
+      document.getElementById('m-reclutadores').textContent = m.users.recruiters;
+      document.getElementById('m-postulaciones').textContent = m.applications;
+      document.getElementById('m-vigentes').textContent = m.certificates.valid;
+      document.getElementById('m-revocados').textContent = m.certificates.revoked;
+      document.getElementById('m-evaluaciones').textContent = m.evaluations;
+      document.getElementById('m-auditoria').textContent = m.auditEvents;
+
+      const estados = [['Borrador', 'draft'], ['Publicado', 'published'], ['En Proceso', 'inProgress'], ['Finalizado', 'finished'], ['Cancelado', 'cancelled']];
+      const total = estados.reduce((s, [, clave]) => s + m.projects[clave], 0) || 1;
+      document.getElementById('m-proyectos').innerHTML = estados.map(([e, clave]) => {
+        const n = m.projects[clave];
+        return '<div class="progress-row"><div class="progress-row-top"><span>' + e + '</span><span>' + n + '</span></div>' +
+          '<div class="progress-bar-track"><div class="progress-bar-fill" style="width:' + Math.round((n / total) * 100) + '%;"></div></div></div>';
+      }).join('');
+
+      const pendientes = orgs.data.length + reclutadores.data.length;
+      if (pendientes) {
+        document.getElementById('pendientes').innerHTML = '<div class="alert warning"><i class="fa-solid fa-shield-halved"></i><div><strong>Tienes ' + pendientes + ' cuenta(s) por verificar</strong>' +
+          orgs.data.length + ' organización(es) y ' + reclutadores.data.length + ' reclutador(es). <a href="cuentas.html" class="evidence-link">Revisar ahora</a></div></div>';
+      }
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>

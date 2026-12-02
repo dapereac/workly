@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly – Mi organización</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/shared.css">
+</head>
+<body data-page="perfil" data-user-type="organizacion">
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+
+      <div class="content" style="flex-direction: column;" id="contenido">
+        <div class="loading" style="width:100%;">Cargando...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/shared.js"></script>
+  <script src="../js/tarjetas.js"></script>
+  <script>
+    let usuario;
+    let calificaciones;
+
+    function dibujar() {
+      const p = usuario.profile;
+      const verificado = p.verificationStatus === 'Verificado';
+      document.getElementById('contenido').innerHTML =
+        '<div class="profile-header">' +
+          '<div class="profile-avatar-lg" style="background:#14161f;color:white;border-radius:16px;">' + esc(iniciales(usuario.name)) + '</div>' +
+          '<div style="flex:1;min-width:200px;"><div class="profile-name">' + esc(usuario.name) +
+            (verificado ? ' <i class="fa-solid fa-circle-check" style="color:var(--color-green);font-size:16px;" title="Verificada"></i>' : '') + '</div>' +
+            '<div class="profile-subtitle">' + esc(p.organizationType) + ' · ' + esc(p.sector) + '</div>' +
+            '<div class="profile-location"><i class="fa-solid fa-location-dot"></i> ' + esc(p.location || 'Sin ubicación') + ' · ' + esc(usuario.email) + '</div></div>' +
+          '<button class="btn-outline" style="width:auto;padding:10px 18px;" id="btn-editar"><i class="fa-solid fa-pen"></i> Editar</button>' +
+        '</div>' +
+        '<div class="content" style="padding:0;width:100%;">' +
+          '<div class="content-main">' +
+            '<div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Sobre la organización</h3></div>' +
+              '<p class="bio" style="margin:0;">' + esc(p.description || 'Cuéntales a los estudiantes a qué se dedica tu organización.') + '</p></div>' +
+            '<div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Información general</h3></div>' +
+              '<div class="field-row"><div><div class="field-label">NIT</div><div class="field-value">' + esc(p.nit) + '</div></div></div>' +
+              '<div class="field-row"><div><div class="field-label">Tipo</div><div class="field-value">' + esc(p.organizationType) + '</div></div></div>' +
+              '<div class="field-row"><div><div class="field-label">Sector</div><div class="field-value">' + esc(p.sector) + '</div></div></div>' +
+              '<div class="field-row"><div><div class="field-label">Sitio web</div>' +
+                (p.website ? '<a class="field-value evidence-link" target="_blank" rel="noopener" href="' + esc(p.website) + '">' + esc(p.website) + '</a>' : '<div class="field-value empty">Sin sitio web</div>') + '</div></div>' +
+              '<div class="field-row"><div><div class="field-label">En Workly desde</div><div class="field-value">' + fecha(usuario.createdAt) + '</div></div></div>' +
+            '</div>' +
+            '<div class="card"><div class="card-header"><h3>Calificaciones de los estudiantes</h3>' +
+              (calificaciones.average ? '<span>' + estrellas(Math.round(calificaciones.average)) + ' <strong>' + calificaciones.average + '</strong> (' + calificaciones.total + ')</span>' : '') + '</div>' +
+              (calificaciones.items.length ? calificaciones.items.map((c) =>
+                '<div class="field-row"><div><div class="field-value">' + esc(c.studentName) + ' · ' + estrellas(c.score) + '</div>' +
+                '<div class="bio" style="margin:4px 0 0;">"' + esc(c.comment) + '"</div><div class="milestone-sub">' + esc(c.projectTitle) + '</div></div></div>').join('')
+                : '<p class="bio" style="margin:0;">Cuando un estudiante termine un reto podrá calificar la experiencia.</p>') +
+            '</div>' +
+          '</div>' +
+          '<div class="content-side">' +
+            '<div class="card"><div class="card-header"><h3>Verificación</h3>' + badge(p.verificationStatus) + '</div>' +
+              '<p class="bio" style="margin:0;">' + (verificado ? 'Tu organización fue verificada el ' + fecha(p.verifiedAt) + '. Puedes publicar retos.' : 'El administrador revisará tu NIT y datos. Hasta entonces puedes crear borradores.') + '</p></div>' +
+            '<div class="card"><div class="card-header"><h3>Tu plan</h3></div>' +
+              '<div class="field-value" style="font-size:15px;">' + (p.subscriptionLevel === 'Destacado' ? 'Talento destacado' : 'Gratis') + '</div>' +
+              '<a href="planes.html" class="stat-link" style="margin-top:8px;">Ver planes <i class="fa-solid fa-arrow-right"></i></a></div>' +
+          '</div>' +
+        '</div>';
+      document.getElementById('btn-editar').addEventListener('click', abrirEdicion);
+    }
+
+    function abrirEdicion() {
+      const p = usuario.profile;
+      const tipos = ['Microempresa', 'Fundación', 'PYME', 'Otro'].map((t) => '<option' + (t === p.organizationType ? ' selected' : '') + '>' + t + '</option>').join('');
+      const modal = abrirModal('Editar organización',
+        '<form>' +
+          '<div class="form-group"><label class="form-label" for="e-nombre">Nombre</label><input class="form-input" id="e-nombre" value="' + esc(usuario.name) + '"></div>' +
+          '<div class="form-row"><div class="form-group"><label class="form-label" for="e-sector">Sector</label><input class="form-input" id="e-sector" value="' + esc(p.sector) + '"></div>' +
+          '<div class="form-group"><label class="form-label" for="e-tipo">Tipo</label><select class="form-select" id="e-tipo">' + tipos + '</select></div></div>' +
+          '<div class="form-group"><label class="form-label" for="e-desc">Descripción</label><textarea class="form-textarea" id="e-desc">' + esc(p.description || '') + '</textarea></div>' +
+          '<div class="form-row"><div class="form-group"><label class="form-label" for="e-web">Sitio web</label><input class="form-input" type="url" id="e-web" value="' + esc(p.website || '') + '" placeholder="https://..."></div>' +
+          '<div class="form-group"><label class="form-label" for="e-ubicacion">Ubicación</label><input class="form-input" id="e-ubicacion" value="' + esc(p.location || '') + '"></div></div>' +
+          '<p class="form-hint">El NIT no se puede cambiar porque es el dato que verifica el administrador.</p>' +
+          '<button class="btn-primary" type="submit" style="width:100%;justify-content:center;">Guardar cambios</button>' +
+        '</form>');
+      modal.querySelector('form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const valor = (id) => document.getElementById(id).value.trim();
+        try {
+          await conBoton(e.target.querySelector('button[type=submit]'), async () => {
+            usuario = (await api('/me/profile', { method: 'PATCH', body: {
+              name: valor('e-nombre'), sector: valor('e-sector'), organizationType: valor('e-tipo'),
+              description: valor('e-desc'), website: valor('e-web'), location: valor('e-ubicacion')
+            } })).data;
+          });
+          actualizarUsuario(usuario);
+          cerrarModal();
+          toast('Datos actualizados');
+          dibujar();
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      });
+    }
+
+    iniciarPanel('Organizacion').then(async (u) => {
+      usuario = u;
+      calificaciones = (await api('/me/ratings')).data;
+      dibujar();
+    }).catch((error) => toast(error.message, 'error'));
+  </script>
+</body>
+</html>
