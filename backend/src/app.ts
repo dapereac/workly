@@ -31,6 +31,7 @@ export function createApp({ pool, config, services: providedServices }: AppDepen
   registerPoolMetrics(pool);
 
   app.set("trust proxy", 1);
+  // Patrón GoF Chain of Responsibility: cada middleware atiende la petición y la pasa al siguiente con next()
   app.use(requestId);
   app.use(
     pinoHttp({

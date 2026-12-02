@@ -8,6 +8,7 @@ export interface CertificadoGenerado {
   content: Buffer;
 }
 
+// Patrón GoF Factory Method (creacional): CertificadoFactory decide qué generador crear (PDF o JSON)
 export interface GeneradorCertificado {
   generar(certificate: CertificateView): Promise<CertificadoGenerado>;
 }

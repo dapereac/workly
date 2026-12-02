@@ -11,6 +11,7 @@ export interface NotificationRecord {
   readAt: Date | null;
 }
 
+// Patrón GoF Observer (comportamiento): los observadores se suscriben y reciben cada notificación nueva
 export interface NotificationObserver {
   notificar(notification: NotificationRecord): Promise<void>;
 }

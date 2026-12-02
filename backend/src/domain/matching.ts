@@ -28,6 +28,7 @@ export interface MatchingCandidate {
   availabilityHours: number;
 }
 
+// Patrón GoF Strategy (comportamiento): algoritmos de emparejamiento intercambiables
 export interface MatchingStrategy {
   readonly nombre: string;
   calcular(candidate: MatchingCandidate, requiredTechnologies: readonly string[]): number;

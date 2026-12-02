@@ -20,6 +20,7 @@ const SUBJECTS: Record<string, string> = {
   ACCOUNT_VERIFIED: "Tu cuenta fue revisada por el administrador"
 };
 
+// Patrón GoF Observer: observador concreto que envía la notificación por correo
 export class EmailObserver implements NotificationObserver {
   private transporter: Transporter;
 

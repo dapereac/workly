@@ -21,6 +21,7 @@ interface GitHubCommitItem {
   commit: { message: string; author?: { name?: string; date?: string } };
 }
 
+// Patrón GoF Facade (estructural): oculta la API REST de GitHub detrás de dos métodos simples
 export class GitHubFacade {
   constructor(
     private readonly enabled: boolean,
